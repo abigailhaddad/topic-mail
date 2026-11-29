@@ -16,5 +16,5 @@ from .footer import footer, how_url
 
 HELD_EXIT = 3   # a pipeline's exit code for a held send: the draft is saved and the run fails
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = ["send", "TopicMailError", "footer", "how_url", "posts", "checks", "HELD_EXIT"]

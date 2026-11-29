@@ -165,6 +165,8 @@ def send(topic: str, subject: str, body: str, edition: str, *, mode: str = "draf
         raise TopicMailError(f"mode must be one of {MODES}, not {mode!r}")
     if not edition:
         raise TopicMailError("edition is required: it's what stops a second send")
+    if mode == "send" and edition.endswith("-example"):
+        raise TopicMailError(f"edition {edition!r} is an example: examples are drafts and test copies, never sent")
     if body.lstrip().startswith("---"):
         raise TopicMailError("body starts with '---', which Buttondown reads as frontmatter")
     key = _key(api_key)

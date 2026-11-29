@@ -66,11 +66,24 @@ def format_post(topic: str, slug: str, week: str, subject: str, body: str, sent_
 def write_post(root: Path, topic: str, slug: str, week: str, subject: str, body: str,
                sent_at: str | None = None, example: bool = False) -> Path:
     """Write posts/<slug>/<week>.md under root and return its path. sent_at defaults to now (UTC, ...Z).
-    week is a string: the edition's Monday, or for a monthly topic the 1st of the month (monthly_week())."""
+    week is a string: the edition's Monday, or for a monthly topic the 1st of the month (monthly_week()).
+    A post that is already there for a sent edition (no example: true) is kept as it is: it is what readers got,
+    and a rerun ("skipped: already sent") would otherwise replace it with text nobody was emailed. An example
+    post is replaced, by the real send or a newer example."""
     path = post_path(root, slug, week)
+    if path.exists() and not _is_example(path):
+        return path
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(format_post(topic, slug, week, subject, body, sent_at or now_utc(), example), encoding="utf-8")
     return path
+
+
+def _is_example(path: Path) -> bool:
+    try:
+        meta, _ = parse_front_matter(path.read_text(encoding="utf-8"))
+    except PostError:
+        return False   # unreadable: keep it and let the post checks report it
+    return meta.get("example", "false").strip().lower() == "true"
 
 
 def was_sent(result: dict) -> bool:

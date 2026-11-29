@@ -92,3 +92,21 @@ def test_parse_errors_match_the_hub():
     for bad in ("no fence\n", "---\ntopic: x\n", "---\nnot a pair\n---\nb", "---\na: 1\na: 2\n---\nb", '---\na: "x\n---\nb'):
         with pytest.raises(posts.PostError):
             posts.parse_front_matter(bad)
+
+
+def test_a_sent_post_is_never_overwritten(tmp_path):
+    # 2026-11-29: a rerun after "skipped: already sent" counts as sent; it must not replace what readers got
+    p = posts.write_post(tmp_path, "T", "s", "2026-11-16", "Sent subject", "What readers got\n", sent_at="2026-11-17T14:00:00Z")
+    before = p.read_bytes()
+    assert posts.write_post(tmp_path, "T", "s", "2026-11-16", "New subject", "Regenerated\n") == p
+    assert posts.write_post(tmp_path, "T", "s", "2026-11-16", "Ex", "Example\n", example=True) == p
+    assert p.read_bytes() == before
+
+
+def test_an_example_post_is_replaced_by_the_real_send_or_a_newer_example(tmp_path):
+    p = posts.write_post(tmp_path, "T", "s", "2026-11-16", "Ex", "Old example\n", example=True)
+    posts.write_post(tmp_path, "T", "s", "2026-11-16", "Ex", "New example\n", example=True)
+    assert posts.read_post(p)[1] == "New example\n"
+    posts.write_post(tmp_path, "T", "s", "2026-11-16", "Real", "Sent body\n")
+    meta, body = posts.read_post(p)
+    assert body == "Sent body\n" and "example" not in meta

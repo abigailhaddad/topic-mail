@@ -224,3 +224,11 @@ def test_the_key_never_appears_in_errors(bd):
     with pytest.raises(tm.TopicMailError) as ei:
         tm.send("RFP Watch", "s", "b", edition="x", mode="draft")
     assert KEY not in str(ei.value)
+
+
+def test_an_example_edition_is_never_sent(bd):
+    with pytest.raises(tm.TopicMailError, match="is an example"):
+        tm.send("RFP Watch", "[Example] s", "b", edition="2026-11-30-example", mode="send")
+    assert bd.writes() == []
+    r = tm.send("RFP Watch", "[Example] s", "b", edition="2026-11-30-example", mode="draft")
+    assert r["action"] == "created draft"

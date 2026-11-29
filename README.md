@@ -22,6 +22,7 @@ The key comes from `BUTTONDOWN_API_KEY` (or `api_key=`) and is never printed.
 - `draft`: saves the email as a draft, filtered to the topic. `preview_to=["you@example.com"]` also
   emails a test copy to those addresses only.
 - `send`: saves and checks the draft, then sends it. With `publish_date`, it's scheduled instead.
+  An edition ending in `-example` is never sent.
 
 ## What it checks
 
@@ -70,6 +71,9 @@ if posts.was_sent(result):   # result = send(...)
     posts.write_post(ROOT, tag, slug, week, subject, body)               # sent_at defaults to now, UTC
 posts.write_post(ROOT, tag, slug, week, subject, body, example=True)     # a published example: `example: true`
 ```
+
+A post already written for a sent edition is never overwritten (a rerun leaves what readers got); an example
+post is replaced by the real send or a newer example.
 
 `week` is the edition's Monday, or the 1st of the month for a monthly topic (`posts.monday(d)`,
 `posts.monthly_week(d)`). Also: `read_post` / `parse_front_matter` (read the way the hub reads them), `post_path`,

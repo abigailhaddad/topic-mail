@@ -1,0 +1,70 @@
+# Reusable: opens an issue when a pipeline run fails or is cancelled (a held send included), or comments on the open
+# issue with the same title. A separate job in the caller, so it also runs when the main job times out ("cancelled",
+# which a failure() step inside the job never sees). A test dispatch (example, dry-run, or the caller's own `test`
+# flag) opens nothing. Every other event notifies: scheduled runs, workflow_run, and real draft/send dispatches.
+#
+# The caller (its permissions must include issues: write):
+#
+#   notify:
+#     needs: week
+#     if: always()
+#     uses: abigailhaddad/topic-mail/.github/workflows/notify.yml@<commit>
+#     permissions:
+#       issues: write
+#     with:
+#       result: ${{ needs.week.result }}
+#       title: Weekly X run failed
+#       example: ${{ inputs.example == true }}
+#       mode: ${{ inputs.mode || '' }}
+name: notify
+on:
+  workflow_call:
+    inputs:
+      result:
+        description: "needs.<job>.result of the job (or jobs) to watch"
+        type: string
+        required: true
+      title:
+        description: "Issue title; a run that fails again comments on the open issue with this title"
+        type: string
+        required: true
+      example:
+        description: "inputs.example == true: an example dispatch is a test and opens nothing"
+        type: boolean
+        default: false
+      mode:
+        description: "inputs.mode: a dry-run dispatch is a test and opens nothing"
+        type: string
+        default: ""
+      test:
+        description: "Any other test dispatch (publish_example, publish=false, ...): opens nothing"
+        type: boolean
+        default: false
+      show_event:
+        description: 'Add the event to the body: "Run failure (schedule): <url>"'
+        type: boolean
+        default: false
+      body_suffix:
+        description: "Text added after the run link (e.g. where the logs are)"
+        type: string
+        default: ""
+jobs:
+  notify:
+    if: >-
+      (inputs.result == 'failure' || inputs.result == 'cancelled')
+      && !(github.event_name == 'workflow_dispatch' && (inputs.example || inputs.mode == 'dry-run' || inputs.test))
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or comment on issue on failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ inputs.title }}
+          RESULT: ${{ inputs.result }}
+          EVENT: ${{ inputs.show_event && format(' ({0})', github.event_name) || '' }}
+          SUFFIX: ${{ inputs.body_suffix }}
+        run: |
+          body="Run $RESULT$EVENT: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID$SUFFIX"
+          num=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number -q '.[0].number')
+          if [ -n "$num" ]; then gh issue comment "$num" -R "$GITHUB_REPOSITORY" --body "$body"; else gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"; fi

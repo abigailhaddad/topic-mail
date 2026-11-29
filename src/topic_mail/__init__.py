@@ -1,11 +1,20 @@
-"""Send one topic of a Buttondown newsletter.
+"""Send one topic of a Buttondown newsletter, plus the pieces every Federal Data Stories pipeline shares.
 
     from topic_mail import send
     send("RFP Watch", subject, markdown_body, edition="2026-11-30", mode="draft")
 
-See send() for the modes and what is checked before anything goes out.
+    from topic_mail import footer, how_url, posts, checks
+    body += "\\n\\n" + footer(how_url("dod"), "https://github.com/abigailhaddad/dod", claude=False)
+    posts.write_post(ROOT, "DoD contract announcements", "dod", "2026-11-16", subject, body)
+
+See send() for the modes and what is checked before anything goes out; posts, footer and checks for the rest.
 """
 
+from . import checks, posts
 from .core import TopicMailError, send
+from .footer import footer, how_url
 
-__all__ = ["send", "TopicMailError"]
+HELD_EXIT = 3   # a pipeline's exit code for a held send: the draft is saved and the run fails
+
+__version__ = "0.2.0"
+__all__ = ["send", "TopicMailError", "footer", "how_url", "posts", "checks", "HELD_EXIT"]

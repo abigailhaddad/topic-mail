@@ -1,0 +1,18 @@
+# Every word topic-mail writes into an email, in one place. footer.py reads this file.
+# {placeholders} are filled by code. Leading and trailing spaces inside quotes matter.
+
+# The hub: data-stories.abigailhaddad.com. A topic's methods are at {hub_url}/{slug}/#how.
+hub_url: https://data-stories.abigailhaddad.com
+
+# footer.py: the last line of every email, alone on its line.
+#   "Written with Claude. [How this is made](<how_url>) · [Code](<repo_url>)"
+# claude is left out when no Claude-written or Claude-picked text is in the email (code-only topics).
+footer:
+  claude: "Written with Claude. "
+  how: How this is made
+  code: Code
+  line: "{claude}[{how}]({how_url}) · [{code}]({repo_url})"
+  # data-story-template's local runs only: no how_url, or no repo_url
+  how_part: "[{how}]({how_url})"
+  code_part: " · [{code}]({repo_url})"
+  how_no_link: "{how}: methods/{slug}.md"

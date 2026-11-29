@@ -54,6 +54,77 @@ The key comes from `BUTTONDOWN_API_KEY` (or `api_key=`) and is never printed.
 Buttondown's own subscribe page signs people up with no topic. Point subscribe links at a form
 like this one instead.
 
+## Shared pieces for the pipelines
+
+Each Federal Data Stories pipeline repo used to carry its own copy of these. Pin topic-mail by commit, in both
+`pyproject.toml` and the workflow `uses:` lines.
+
+### Posts: `topic_mail.posts`
+
+`posts/<slug>/<week>.md`, the files the hub (abigailhaddad/data-stories) reads.
+
+```python
+from topic_mail import posts
+
+if posts.was_sent(result):   # result = send(...)
+    posts.write_post(ROOT, tag, slug, week, subject, body)               # sent_at defaults to now, UTC
+posts.write_post(ROOT, tag, slug, week, subject, body, example=True)     # a published example: `example: true`
+```
+
+`week` is the edition's Monday, or the 1st of the month for a monthly topic (`posts.monday(d)`,
+`posts.monthly_week(d)`). Also: `read_post` / `parse_front_matter` (read the way the hub reads them), `post_path`,
+`posted_weeks(root, slug, monthly=False)`, `has_post(root, slug, week)` (for topics that never email an edition with
+a post again), `last_sent_at(root, slug)`.
+
+### Footer: `topic_mail.footer`
+
+```python
+from topic_mail import footer, how_url
+footer(how_url("dod"), "https://github.com/abigailhaddad/dod", claude=False)
+# [How this is made](https://data-stories.abigailhaddad.com/dod/#how) · [Code](https://github.com/abigailhaddad/dod)
+```
+
+`claude=True` (the default) starts the line with "Written with Claude. ". The words are in
+`src/topic_mail/text.yaml`. The line goes alone at the end of the body.
+
+### Checks: `topic_mail.checks`
+
+Each returns a list of problems, so a repo's test is one line: `assert not checks.readme_problems(...)`.
+
+- `readme_problems(readme, must_link=[...], allowed_numbers=())`: no model id, dollar amount or number outside
+  code, links and the License section; each `must_link` URL appears as a link target; relative links resolve.
+- `methods_problems(page, allowed_numbers=(), forbidden=())`: no model id, dollar amount or number outside link
+  targets, and none of `forbidden` (use `rule_strings(rule_files)` for strings copied from the rules code).
+- `text_in_code_problems(text, code_files, ...)` and `unused_text_keys(text, code_files, ...)`: every reader-facing
+  word lives in yaml, once, and every key is used. Options: `min_len`, `whole_under`, `literals`, `ignore` and
+  `skip`, `depth`.
+- `post_problems(root, {slug: tag}, monthly=())`: the hub's checks on every post, including topic = tag.
+- `footer_problems(body, how_url, repo_url, claude)`: the last line is the footer and Claude is named nowhere else.
+
+### Workflows
+
+`.github/actions/send-mode`: picks the email step's arguments from the event, the dispatch inputs, `SEND_ENABLED`
+and `PREVIEW_TO`, then runs the command. An exit code of 3 means a held send: the draft is saved and the run fails.
+
+```yaml
+      - name: Build the week
+        id: send
+        uses: abigailhaddad/topic-mail/.github/actions/send-mode@<commit>
+        with:
+          example: ${{ inputs.example }}
+          mode: ${{ inputs.mode }}
+          send-enabled: ${{ vars.SEND_ENABLED }}
+          run: python -m digest.run ${WEEK:+--week "$WEEK"} --out out   # the arguments are added at the end
+```
+
+A scheduled run gets `--mode send` when `SEND_ENABLED` is `true`, and `--mode draft` otherwise. An example dispatch
+gets `--mode draft --example --preview-to "$PREVIEW_TO"`. Any other dispatch gets `--mode <mode>`. The inputs in
+`action.yml` cover each repo's variations (`scheduled-args`, `example-args`, `skip-if-unconfigured`, `on-held:
+continue`, and others).
+
+`.github/workflows/notify.yml` (`workflow_call`): when the run fails or is cancelled, it opens an issue, or comments
+on the open one. Example and dry-run dispatches are skipped. The caller example is at the top of the file.
+
 ## Tests
 
 ```bash

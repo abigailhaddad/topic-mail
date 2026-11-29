@@ -1,0 +1,97 @@
+name: send-mode
+description: >-
+  Turns a Federal Data Stories pipeline's workflow inputs (event, example, mode) plus SEND_ENABLED and PREVIEW_TO into
+  the CLI arguments for an example, draft, send or dry run, then runs the pipeline's command with them. Exit 3 from the
+  command is a held send (draft saved, nothing sent). See send-mode.sh for the rules.
+inputs:
+  run:
+    description: 'The command; the arguments are appended (or put where it says "$@"). Empty: write them to outputs.args_file.'
+    default: ""
+  example:
+    description: "The dispatch's example input (pass inputs.example; empty on a scheduled run)"
+    default: ""
+  mode:
+    description: "The dispatch's mode input: dry-run, draft or send"
+    default: ""
+  send-enabled:
+    description: 'vars.SEND_ENABLED: "true" lets an automatic run send'
+    default: ""
+  preview-to:
+    description: "secrets.PREVIEW_TO; empty falls back to the PREVIEW_TO environment variable"
+    default: ""
+  automatic-events:
+    description: "Events that send (or draft, without SEND_ENABLED) on their own, space-separated"
+    default: "schedule workflow_run"
+  default-mode:
+    description: "Mode for a dispatch with no mode input"
+    default: "dry-run"
+  send-args:
+    description: "Arguments for an automatic send"
+    default: "--mode send"
+  draft-args:
+    description: 'Arguments for an automatic run without SEND_ENABLED ("none" for no arguments)'
+    default: "--mode draft"
+  example-args:
+    description: "Arguments for an example dispatch, before --preview-to"
+    default: "--mode draft --example"
+  scheduled-args:
+    description: "Extra arguments for an automatic run (e.g. --scheduled, --save-state, --open-issues)"
+    default: ""
+  manual-send-args:
+    description: "Extra arguments for a dispatch with mode send (e.g. --save-state)"
+    default: ""
+  preview-required:
+    description: '"false": an example without PREVIEW_TO goes ahead with no test copy instead of failing'
+    default: "true"
+  skip-dry-run:
+    description: '"true": a dry-run dispatch skips the command'
+    default: "false"
+  skip-if-unconfigured:
+    description: '"true": skip quietly when BUTTONDOWN_API_KEY is unset and SEND_ENABLED is not "true" (not for examples)'
+    default: "false"
+  held-exit:
+    description: "The command's exit code for a held send"
+    default: "3"
+  on-held:
+    description: '"fail": the step fails on a held send. "continue": it passes with outputs.held true; fail the run later.'
+    default: "fail"
+outputs:
+  mode:
+    description: "dry-run, draft, send, example or skip"
+    value: ${{ steps.go.outputs.mode }}
+  skip:
+    description: '"true" when the command was skipped'
+    value: ${{ steps.go.outputs.skip }}
+  held:
+    description: '"true" when the command exited with held-exit'
+    value: ${{ steps.go.outputs.held }}
+  args_file:
+    description: "Without run: a file holding the arguments, NUL-separated"
+    value: ${{ steps.go.outputs.args_file }}
+runs:
+  using: composite
+  steps:
+    - id: go
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        RUN: ${{ inputs.run }}
+        EXAMPLE: ${{ inputs.example }}
+        MODE: ${{ inputs.mode }}
+        SEND_ENABLED: ${{ inputs.send-enabled }}
+        PREVIEW_TO_INPUT: ${{ inputs.preview-to }}
+        AUTOMATIC_EVENTS: ${{ inputs.automatic-events }}
+        DEFAULT_MODE: ${{ inputs.default-mode }}
+        SEND_ARGS: ${{ inputs.send-args }}
+        DRAFT_ARGS: ${{ inputs.draft-args }}
+        EXAMPLE_ARGS: ${{ inputs.example-args }}
+        SCHEDULED_ARGS: ${{ inputs.scheduled-args }}
+        MANUAL_SEND_ARGS: ${{ inputs.manual-send-args }}
+        PREVIEW_REQUIRED: ${{ inputs.preview-required }}
+        SKIP_DRY_RUN: ${{ inputs.skip-dry-run }}
+        SKIP_IF_UNCONFIGURED: ${{ inputs.skip-if-unconfigured }}
+        HELD_EXIT: ${{ inputs.held-exit }}
+        ON_HELD: ${{ inputs.on-held }}
+      run: |
+        if [ -n "$PREVIEW_TO_INPUT" ]; then export PREVIEW_TO="$PREVIEW_TO_INPUT"; fi
+        "$GITHUB_ACTION_PATH/send-mode.sh"

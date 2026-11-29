@@ -1,0 +1,72 @@
+{
+ "subject": "Topic: \"quoted\" — week of Nov 16–22, 2026 (86) \\ é",
+ "body": "First line with a colon: here\n\n- item “curly” ’\n---\nnot front matter\n\n\n",
+ "sent_at": "2026-11-23T15:00:00Z",
+ "repos": {
+  "boards-weekly": [
+   "boards",
+   "Board decisions this week",
+   "2026-11-16"
+  ],
+  "congress-ai-weekly": [
+   "congress-ai",
+   "AI news",
+   "2026-11-16"
+  ],
+  "dod": [
+   "dod",
+   "DoD contract announcements",
+   "2026-11-16"
+  ],
+  "eeoc-digest": [
+   "eeoc",
+   "EEOC decisions",
+   "2026-11-16"
+  ],
+  "federal-register": [
+   "fr-ai",
+   "AI news",
+   "2026-11-16"
+  ],
+  "oira-meetings": [
+   "oira",
+   "OIRA meetings",
+   "2026-11-16"
+  ],
+  "opm-cba-archive": [
+   "cba",
+   "Federal union contracts",
+   "2026-11-16"
+  ],
+  "opm_ehri_data-1": [
+   "opm",
+   "OPM data releases",
+   "2026-11-01"
+  ],
+  "sf133-budget-execution": [
+   "sf133",
+   "Federal budget execution (SF-133)",
+   "2026-11-01"
+  ],
+  "tracker-weekly": [
+   "jones-act",
+   "Jones Act",
+   "2026-11-16"
+  ],
+  "usajobs-weekly": [
+   "senior-tech",
+   "Senior tech jobs",
+   "2026-11-16"
+  ],
+  "usaspending": [
+   "usaspending",
+   "USAspending awards",
+   "2026-11-01"
+  ],
+  "data-story-template": [
+   "water",
+   "Water",
+   "2026-11-16"
+  ]
+ }
+}

@@ -2,7 +2,8 @@
 # The send-mode action's logic (action.yml passes its inputs as these environment variables). Testable on its own:
 # tests/test_send_mode.py runs it with different events and inputs.
 #
-#   automatic run (EVENT in AUTOMATIC_EVENTS): SEND_ARGS if SEND_ENABLED is "true", else DRAFT_ARGS; then SCHEDULED_ARGS
+#   automatic run (EVENT in AUTOMATIC_EVENTS, or SCHEDULED "true": a dispatch from the newsletter-cron Worker
+#   standing in for GitHub's schedule): SEND_ARGS if SEND_ENABLED is "true", else DRAFT_ARGS; then SCHEDULED_ARGS
 #   example dispatch (EXAMPLE "true"):          EXAMPLE_ARGS --preview-to "$PREVIEW_TO" (PREVIEW_TO required unless
 #                                               PREVIEW_REQUIRED is "false"; then it's left off with a notice)
 #   any other run:                              --mode "${MODE:-$DEFAULT_MODE}", plus MANUAL_SEND_ARGS for a manual send
@@ -16,7 +17,7 @@
 set -euo pipefail
 
 : "${EVENT:?}" "${EXAMPLE:=}" "${MODE:=}" "${SEND_ENABLED:=}" "${PREVIEW_TO:=}" "${BUTTONDOWN_API_KEY:=}"
-: "${AUTOMATIC_EVENTS:=schedule workflow_run}" "${DEFAULT_MODE:=dry-run}"
+: "${SCHEDULED:=}" "${AUTOMATIC_EVENTS:=schedule workflow_run}" "${DEFAULT_MODE:=dry-run}"
 : "${SEND_ARGS:=--mode send}" "${DRAFT_ARGS:=--mode draft}" "${EXAMPLE_ARGS:=--mode draft --example}"
 : "${SCHEDULED_ARGS:=}" "${MANUAL_SEND_ARGS:=}" "${PREVIEW_REQUIRED:=true}" "${SKIP_DRY_RUN:=false}"
 : "${SKIP_IF_UNCONFIGURED:=false}" "${RUN:=}" "${HELD_EXIT:=3}" "${ON_HELD:=fail}"
@@ -29,6 +30,7 @@ skip() { echo "$1"; out mode skip; out skip true; out held false; exit 0; }
 ARGS=()
 automatic=false
 for e in $AUTOMATIC_EVENTS; do [ "$EVENT" = "$e" ] && automatic=true; done
+[ "$SCHEDULED" = "true" ] && automatic=true
 
 if [ "$SKIP_IF_UNCONFIGURED" = "true" ] && [ "$EXAMPLE" != "true" ] && [ -z "$BUTTONDOWN_API_KEY" ] && [ "$SEND_ENABLED" != "true" ]; then
   skip "No BUTTONDOWN_API_KEY secret and SEND_ENABLED is not true: this topic's email is not set up yet; skipping it."
@@ -52,7 +54,7 @@ else
 fi
 
 out mode "$mode"; out skip false
-echo "send-mode: $mode (event $EVENT)"
+echo "send-mode: $mode (event $EVENT$([ "$SCHEDULED" = "true" ] && echo ', acting as the scheduled run'))"
 
 if [ -z "$RUN" ]; then
   printf '%s\0' ${ARGS[@]+"${ARGS[@]}"} > "$ARGS_FILE"

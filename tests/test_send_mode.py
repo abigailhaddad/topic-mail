@@ -48,6 +48,22 @@ def test_example_overrides_mode_and_scheduled_ignores_inputs(tmp_path):
     assert args(tmp_path, event="schedule", example="", mode="", send_enabled="true") == "<--mode><send>"
 
 
+def test_scheduled_dispatch_acts_as_the_schedule(tmp_path):
+    # the newsletter-cron Worker dispatches with scheduled true: the same arguments as the scheduled run, whatever
+    # the dispatch's mode and example defaults say
+    for ex in (dict(), dict(scheduled_args="--save-state"), dict(scheduled_args="--scheduled", example_args="--example")):
+        for se in ("true", ""):
+            want = args(tmp_path, event="schedule", send_enabled=se, **ex)
+            assert args(tmp_path, event="workflow_dispatch", scheduled="true", send_enabled=se, **ex) == want
+            assert args(tmp_path, event="workflow_dispatch", scheduled="true", send_enabled=se, mode="dry-run",
+                        example="false", **ex) == want
+    rc, _, _, log = run(tmp_path, event="workflow_dispatch", scheduled="true", send_enabled="true")
+    assert "acting as the scheduled run" in log
+    # off (empty or "false") changes nothing
+    assert args(tmp_path, event="workflow_dispatch", scheduled="false", mode="draft") == "<--mode><draft>"
+    assert args(tmp_path, event="workflow_dispatch", scheduled="", send_enabled="true") == "<--mode><dry-run>"
+
+
 def test_boards_skips_a_dry_run(tmp_path):
     rc, a, o, log = run(tmp_path, event="workflow_dispatch", mode="dry-run", skip_dry_run="true")
     assert rc == 0 and o["skip"] == "true" and o["mode"] == "skip" and "dry run: nothing sent" in log and "<" not in a
@@ -128,6 +144,8 @@ def test_notify_workflow_skips_only_test_dispatches():
     wf = yaml.safe_load((ROOT / ".github" / "workflows" / "notify.yml").read_text())
     assert list(wf[True]) == ["workflow_call"]
     cond = " ".join(wf["jobs"]["notify"]["if"].split())
-    assert cond == ("(inputs.result == 'failure' || inputs.result == 'cancelled') && !(github.event_name == "
-                    "'workflow_dispatch' && (inputs.example || inputs.mode == 'dry-run' || inputs.test))")
+    assert cond == ("(inputs.result == 'failure' || inputs.result == 'cancelled') && (inputs.scheduled || "
+                    "!(github.event_name == 'workflow_dispatch' && (inputs.example || inputs.mode == 'dry-run' || inputs.test)))")
+    assert wf[True]["workflow_call"]["inputs"]["scheduled"] == {
+        "description": wf[True]["workflow_call"]["inputs"]["scheduled"]["description"], "type": "boolean", "default": False}
     assert wf["jobs"]["notify"]["permissions"] == {"issues": "write"}

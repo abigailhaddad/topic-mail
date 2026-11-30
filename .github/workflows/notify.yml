@@ -1,7 +1,8 @@
 # Reusable: opens an issue when a pipeline run fails or is cancelled (a held send included), or comments on the open
 # issue with the same title. A separate job in the caller, so it also runs when the main job times out ("cancelled",
 # which a failure() step inside the job never sees). A test dispatch (example, dry-run, or the caller's own `test`
-# flag) opens nothing. Every other event notifies: scheduled runs, workflow_run, and real draft/send dispatches.
+# flag) opens nothing, unless it is acting as the scheduled run (`scheduled`: the newsletter-cron Worker's dispatch).
+# Every other event notifies: scheduled runs, workflow_run, and real draft/send dispatches.
 #
 # The caller (its permissions must include issues: write):
 #
@@ -16,6 +17,7 @@
 #       title: Weekly X run failed
 #       example: ${{ inputs.example == true }}
 #       mode: ${{ inputs.mode || '' }}
+#       scheduled: ${{ inputs.scheduled == true }}
 name: notify
 on:
   workflow_call:
@@ -40,6 +42,10 @@ on:
         description: "Any other test dispatch (publish_example, publish=false, ...): opens nothing"
         type: boolean
         default: false
+      scheduled:
+        description: "inputs.scheduled == true: a dispatch acting as the scheduled run always notifies"
+        type: boolean
+        default: false
       show_event:
         description: 'Add the event to the body: "Run failure (schedule): <url>"'
         type: boolean
@@ -52,7 +58,7 @@ jobs:
   notify:
     if: >-
       (inputs.result == 'failure' || inputs.result == 'cancelled')
-      && !(github.event_name == 'workflow_dispatch' && (inputs.example || inputs.mode == 'dry-run' || inputs.test))
+      && (inputs.scheduled || !(github.event_name == 'workflow_dispatch' && (inputs.example || inputs.mode == 'dry-run' || inputs.test)))
     runs-on: ubuntu-latest
     permissions:
       issues: write

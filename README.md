@@ -122,7 +122,9 @@ and `PREVIEW_TO`, then runs the command. An exit code of 3 means a held send: th
 ```
 
 A scheduled run gets `--mode send` when `SEND_ENABLED` is `true`, and `--mode draft` otherwise. An example dispatch
-gets `--mode draft --example --preview-to "$PREVIEW_TO"`. Any other dispatch gets `--mode <mode>`. The inputs in
+gets `--mode draft --example --preview-to "$PREVIEW_TO"`. Any other dispatch gets `--mode <mode>`, except one with
+`scheduled: ${{ inputs.scheduled }}` true, which gets exactly what the scheduled run gets: the newsletter-cron Worker
+(`cron-trigger/`) starts the scheduled runs that way. The inputs in
 `action.yml` cover each repo's variations (`scheduled-args`, `example-args`, `skip-if-unconfigured`, `on-held:
 continue`, and others).
 

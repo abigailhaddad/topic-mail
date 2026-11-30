@@ -19,6 +19,11 @@ inputs:
   preview-to:
     description: "secrets.PREVIEW_TO; empty falls back to the PREVIEW_TO environment variable"
     default: ""
+  scheduled:
+    description: >-
+      "true": act as the scheduled run whatever the event (pass inputs.scheduled; the newsletter-cron Worker
+      dispatches with scheduled true). The dispatch's example and mode inputs are then ignored, as on a schedule.
+    default: ""
   automatic-events:
     description: "Events that send (or draft, without SEND_ENABLED) on their own, space-separated"
     default: "schedule workflow_run"
@@ -80,6 +85,7 @@ runs:
         MODE: ${{ inputs.mode }}
         SEND_ENABLED: ${{ inputs.send-enabled }}
         PREVIEW_TO_INPUT: ${{ inputs.preview-to }}
+        SCHEDULED: ${{ inputs.scheduled }}
         AUTOMATIC_EVENTS: ${{ inputs.automatic-events }}
         DEFAULT_MODE: ${{ inputs.default-mode }}
         SEND_ARGS: ${{ inputs.send-args }}

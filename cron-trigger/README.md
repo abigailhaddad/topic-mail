@@ -36,11 +36,11 @@ The table is `JOBS` in `worker.js`:
 | eeoc-weekly | eeoc-digest / weekly.yml | Mon 7:00 am | scheduled | yes |
 | fr-weekly | federal-register / fr-ai-weekly.yml | Mon 9:00 am | scheduled | yes |
 | usajobs-weekly | usajobs-weekly / weekly.yml | Tue 9:00 am | scheduled | after merge |
-| congress-weekly | congress-ai-weekly / weekly.yml | Wed 7:00 am | scheduled | after merge |
-| tracker-weekly | tracker-weekly / weekly.yml | Wed 7:00 am | scheduled | after merge |
+| congress-weekly | congress-ai-weekly / weekly.yml | Wed 7:00 am | scheduled | yes |
+| tracker-weekly | tracker-weekly / weekly.yml | Wed 7:00 am | scheduled | yes |
 | oira-refresh | oira-meetings / refresh.yml | Wed 8:00 am | none | yes |
 | cba-email | opm-cba-archive / cba_digest.yml | Wed 9:00 am | scheduled | yes |
-| tracker-retry | tracker-weekly / weekly.yml | Wed 9:30 am | scheduled, retry | after merge |
+| tracker-retry | tracker-weekly / weekly.yml | Wed 9:30 am | scheduled, retry | yes |
 | dod-weekly | dod / weekly_email.yml | Thu 9:00 am | scheduled | yes |
 | oira-email | oira-meetings / oira_digest.yml | Thu 9:00 am | scheduled | yes |
 | regs-weekly | reg-comments-weekly / weekly.yml | Thu 9:00 am | scheduled | yes |
@@ -54,7 +54,7 @@ The table is `JOBS` in `worker.js`:
 | opm-email-late | opm_ehri_data-1 / opm_digest.yml | 5:30 pm, days 1-10 | scheduled | yes |
 | hub-deploy | data-stories / deploy.yml | daily 6:15 pm | none | yes |
 
-"After merge" rows have `enabled: false`: their workflow on `main` doesn't have the `scheduled` input yet, and a
+The "after merge" row has `enabled: false`: its workflow on `main` doesn't have the `scheduled` input yet, and a
 dispatch without it would run as a manual dry run. Turn one on only after its workflow on `main` has the input.
 
 Not in the table: the Federal Register mirror (`mirror-daily.yml`, `mirror-backfill.yml`), which no email reads;

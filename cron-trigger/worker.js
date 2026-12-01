@@ -34,9 +34,9 @@ export const JOBS = [
   // Tuesdays
   { id: "usajobs-weekly", repo: "usajobs-weekly", workflow: "weekly.yml", et: "0 9 * * 2", inputs: S, enabled: false },
   // Wednesdays
-  { id: "congress-weekly", repo: "congress-ai-weekly", workflow: "weekly.yml", et: "0 7 * * 3", inputs: S, enabled: false },
-  { id: "tracker-weekly", repo: "tracker-weekly", workflow: "weekly.yml", et: "0 7 * * 3", inputs: S, enabled: false },
-  { id: "tracker-retry", repo: "tracker-weekly", workflow: "weekly.yml", et: "30 9 * * 3", inputs: { ...S, retry: "true" }, enabled: false },
+  { id: "congress-weekly", repo: "congress-ai-weekly", workflow: "weekly.yml", et: "0 7 * * 3", inputs: S, enabled: true },
+  { id: "tracker-weekly", repo: "tracker-weekly", workflow: "weekly.yml", et: "0 7 * * 3", inputs: S, enabled: true },
+  { id: "tracker-retry", repo: "tracker-weekly", workflow: "weekly.yml", et: "30 9 * * 3", inputs: { ...S, retry: "true" }, enabled: true },
   { id: "oira-refresh", repo: "oira-meetings", workflow: "refresh.yml", et: "0 8 * * 3", inputs: {}, enabled: true },
   { id: "cba-email", repo: "opm-cba-archive", workflow: "cba_digest.yml", et: "0 9 * * 3", inputs: S, enabled: true },
   // Thursdays

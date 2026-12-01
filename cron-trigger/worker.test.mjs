@@ -80,12 +80,13 @@ test("the Eastern table, one week (December, EST)", async () => {
 
 test("disabled jobs are never dispatched or watched", async () => {
   const calls = fakeGitHub();
-  const wed = at("2026-12-09T12:00:00Z");   // congress and tracker due, both disabled for now
+  const tue = at("2026-12-08T14:00:00Z");   // usajobs due, disabled until its workflow on main has the input
   const off = JOBS.filter((j) => !j.enabled).map((j) => j.id);
-  const r = await runDue(env, wed);
+  const r = await runDue(env, tue);
   assert.ok(!r.due.some((id) => off.includes(id)));
-  await watchdog(env, at("2026-12-09T12:50:00Z"));
-  assert.ok(!calls.some((c) => /congress-ai-weekly|tracker-weekly|usajobs-weekly/.test(c.url)));
+  assert.ok(off.length > 0 && r.due.length === 0);
+  await watchdog(env, at("2026-12-08T14:50:00Z"));
+  assert.ok(!calls.some((c) => /usajobs-weekly/.test(c.url)));
 });
 
 test("watchdog re-dispatches only a due run that never started", async () => {
@@ -126,4 +127,11 @@ test("without the secret it logs and calls nothing", async () => {
 test("a failed dispatch fails the invocation after trying the others", async () => {
   globalThis.fetch = async () => new Response("bad credentials", { status: 401 });
   await assert.rejects(worker.scheduled({ scheduledTime: at("2026-12-07T14:00:00Z") }, env, {}), /failed: fr-weekly/);
+});
+
+test("Wednesday: congress and tracker at 7:00 am Eastern, the tracker retry at 9:30 with retry", async () => {
+  const calls = fakeGitHub();
+  assert.deepEqual((await runDue(env, at("2026-12-02T12:00:00Z"))).due, ["congress-weekly", "tracker-weekly", "ota-daily"]);
+  assert.deepEqual((await runDue(env, at("2026-12-02T14:30:00Z"))).due, ["tracker-retry"]);
+  assert.deepEqual(calls.at(-1).body, { ref: "main", inputs: { scheduled: "true", retry: "true" } });
 });

@@ -9,3 +9,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[test]" && pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test cron-trigger/worker.test.mjs   # the newsletter-cron Worker

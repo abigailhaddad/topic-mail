@@ -1,0 +1,12 @@
+# Deploy: cd cron-trigger && npx --yes wrangler@4.42.0 deploy   (README.md: what it does, the secret, the job table)
+name = "newsletter-cron"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = false
+
+# One trigger, every minute: the Worker matches each job's US Eastern time itself (Cloudflare crons are UTC only).
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = true

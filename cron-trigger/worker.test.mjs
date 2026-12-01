@@ -64,7 +64,7 @@ test("the Eastern table, one week (December, EST)", async () => {
     const r = await runDue(env, t, JOBS.map((j) => ({ ...j, enabled: true })));
     for (const id of r.due) seen.push(`${id} ${new Date(t).toISOString().slice(0, 16)}`);
   }
-  const weekly = seen.filter((s) => !/(usaspending|ota-daily|opm-email|dod-scrape|hub-deploy)/.test(s));
+  const weekly = seen.filter((s) => !/(usaspending|ota-daily|opm-email|dod-scrape|hub-deploy|fr-mirror)/.test(s));
   assert.deepEqual(weekly, [
     "rfp-weekly 2026-12-07T10:00", "cba-refresh 2026-12-07T11:17", "eeoc-weekly 2026-12-07T12:00",
     "fr-weekly 2026-12-07T14:00", "usajobs-weekly 2026-12-08T14:00",
@@ -75,18 +75,24 @@ test("the Eastern table, one week (December, EST)", async () => {
   ]);
   assert.equal(seen.filter((s) => s.startsWith("hub-deploy ")).length, 7);
   assert.ok(seen.includes("usaspending-refresh 2026-12-07T09:23") && seen.includes("dod-scrape 2026-12-07T21:00"));
+  assert.equal(seen.filter((s) => s.startsWith("fr-mirror ")).length, 7);
+  assert.ok(seen.includes("fr-mirror 2026-12-07T13:00"));
   assert.ok(seen.includes("opm-email 2026-12-07T16:30") && seen.includes("opm-email-late 2026-12-07T22:30"));
 });
 
 test("disabled jobs are never dispatched or watched", async () => {
   const calls = fakeGitHub();
-  const tue = at("2026-12-08T14:00:00Z");   // usajobs due, disabled until its workflow on main has the input
-  const off = JOBS.filter((j) => !j.enabled).map((j) => j.id);
-  const r = await runDue(env, tue);
-  assert.ok(!r.due.some((id) => off.includes(id)));
-  assert.ok(off.length > 0 && r.due.length === 0);
-  await watchdog(env, at("2026-12-08T14:50:00Z"));
+  const tue = at("2026-12-08T14:00:00Z");   // usajobs due; turn it off here to check the switch
+  const jobs = JOBS.map((j) => (j.id === "usajobs-weekly" ? { ...j, enabled: false } : j));
+  const r = await runDue(env, tue, jobs);
+  assert.ok(!r.due.includes("usajobs-weekly") && r.due.length === 0);
+  await watchdog(env, at("2026-12-08T14:50:00Z"), jobs);
   assert.ok(!calls.some((c) => /usajobs-weekly/.test(c.url)));
+});
+
+test("every job is on", () => {
+  // all GitHub schedules were removed 2026-12-01; a disabled job would simply never run
+  assert.deepEqual(JOBS.filter((j) => !j.enabled).map((j) => j.id), []);
 });
 
 test("watchdog re-dispatches only a due run that never started", async () => {

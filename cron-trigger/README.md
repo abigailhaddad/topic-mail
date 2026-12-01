@@ -35,7 +35,7 @@ The table is `JOBS` in `worker.js`:
 | cba-refresh | opm-cba-archive / weekly.yml | Mon 6:17 am | scheduled | yes |
 | eeoc-weekly | eeoc-digest / weekly.yml | Mon 7:00 am | scheduled | yes |
 | fr-weekly | federal-register / fr-ai-weekly.yml | Mon 9:00 am | scheduled | yes |
-| usajobs-weekly | usajobs-weekly / weekly.yml | Tue 9:00 am | scheduled | after merge |
+| usajobs-weekly | usajobs-weekly / weekly.yml | Tue 9:00 am | scheduled | yes |
 | congress-weekly | congress-ai-weekly / weekly.yml | Wed 7:00 am | scheduled | yes |
 | tracker-weekly | tracker-weekly / weekly.yml | Wed 7:00 am | scheduled | yes |
 | oira-refresh | oira-meetings / refresh.yml | Wed 8:00 am | none | yes |
@@ -48,16 +48,18 @@ The table is `JOBS` in `worker.js`:
 | boards-weekly | boards-weekly / weekly.yml | Fri 9:00 am | scheduled | yes |
 | usaspending-refresh | usaspending / refresh.yml | daily 4:23 am | none | yes |
 | ota-daily | ota-watch / weekly.yml | daily 7:00 am | scheduled | yes |
+| fr-mirror | federal-register / mirror-daily.yml | daily 8:00 am | none | yes |
 | usaspending-email | usaspending / usaspending_digest.yml | daily 10:47 am | scheduled | yes |
 | opm-email | opm_ehri_data-1 / opm_digest.yml | daily 11:30 am | scheduled | yes |
 | dod-scrape | dod / daily.yml | daily 4:00 pm | none | yes |
 | opm-email-late | opm_ehri_data-1 / opm_digest.yml | 5:30 pm, days 1-10 | scheduled | yes |
 | hub-deploy | data-stories / deploy.yml | daily 6:15 pm | none | yes |
 
-The "after merge" row has `enabled: false`: its workflow on `main` doesn't have the `scheduled` input yet, and a
-dispatch without it would run as a manual dry run. Turn one on only after its workflow on `main` has the input.
+None of these workflows has a GitHub `schedule:` trigger any more (removed 2026-12-01), so this Worker is the only
+thing that starts them on time. A job with `enabled: false` is neither dispatched nor watched: use it only for a
+workflow whose `main` lacks the `scheduled` input (a dispatch without it runs as a manual dry run).
 
-Not in the table: the Federal Register mirror (`mirror-daily.yml`, `mirror-backfill.yml`), which no email reads;
+Not in the table: the Federal Register mirror backfill (`mirror-backfill.yml`, every 6 hours on GitHub's schedule; its timing doesn't matter);
 Impact-Map's `daily_check.yml`, disabled in the opm_ehri_data-1 fork; and the J&A workflows.
 
 ## Watchdog

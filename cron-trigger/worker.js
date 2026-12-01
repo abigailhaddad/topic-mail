@@ -23,8 +23,9 @@ const OWNER = "abigailhaddad";
 const S = { scheduled: "true" };   // act as the scheduled run
 
 // et: minute hour day-of-month month day-of-week, in America/New_York local time (0 = Sunday).
-// enabled: false keeps a job out of both the dispatch and the watchdog (its workflow lacks the `scheduled` input on
-// main, or its schedule hasn't moved here yet).
+// enabled: false keeps a job out of both the dispatch and the watchdog (e.g. its workflow lacks the `scheduled` input
+// on main). None of these workflows has a GitHub `schedule:` any more (removed 2026-12-01): this Worker is the only
+// thing that starts their scheduled runs.
 export const JOBS = [
   // Mondays
   { id: "rfp-weekly", repo: "federal-solicitations", workflow: "weekly.yml", et: "0 5 * * 1", inputs: S, enabled: true },
@@ -32,7 +33,7 @@ export const JOBS = [
   { id: "eeoc-weekly", repo: "eeoc-digest", workflow: "weekly.yml", et: "0 7 * * 1", inputs: S, enabled: true },
   { id: "fr-weekly", repo: "federal-register", workflow: "fr-ai-weekly.yml", et: "0 9 * * 1", inputs: S, enabled: true },
   // Tuesdays
-  { id: "usajobs-weekly", repo: "usajobs-weekly", workflow: "weekly.yml", et: "0 9 * * 2", inputs: S, enabled: false },
+  { id: "usajobs-weekly", repo: "usajobs-weekly", workflow: "weekly.yml", et: "0 9 * * 2", inputs: S, enabled: true },
   // Wednesdays
   { id: "congress-weekly", repo: "congress-ai-weekly", workflow: "weekly.yml", et: "0 7 * * 3", inputs: S, enabled: true },
   { id: "tracker-weekly", repo: "tracker-weekly", workflow: "weekly.yml", et: "0 7 * * 3", inputs: S, enabled: true },
@@ -48,6 +49,7 @@ export const JOBS = [
   { id: "boards-weekly", repo: "boards-weekly", workflow: "weekly.yml", et: "0 9 * * 5", inputs: S, enabled: true },
   // Daily
   { id: "usaspending-refresh", repo: "usaspending", workflow: "refresh.yml", et: "23 4 * * *", inputs: {}, enabled: true },
+  { id: "fr-mirror", repo: "federal-register", workflow: "mirror-daily.yml", et: "0 8 * * *", inputs: {}, enabled: true },
   { id: "ota-daily", repo: "ota-watch", workflow: "weekly.yml", et: "0 7 * * *", inputs: S, enabled: true },
   { id: "usaspending-email", repo: "usaspending", workflow: "usaspending_digest.yml", et: "47 10 * * *", inputs: S, enabled: true },
   { id: "opm-email", repo: "opm_ehri_data-1", workflow: "opm_digest.yml", et: "30 11 * * *", inputs: S, enabled: true },

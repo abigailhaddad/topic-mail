@@ -286,3 +286,47 @@ def footer_problems(body: str, how_url: str, repo_url: str, claude: bool) -> lis
     if not claude and "Claude" in lines[-1]:
         out.append("a code-only email's footer names Claude")
     return out
+
+
+# ---------- lists ----------
+
+LIST_ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])[ \t]+\S")
+HRULE = re.compile(r"^\s*([-*_])(?:\s*\1){2,}\s*$")
+FENCE = re.compile(r"^\s*(```|~~~)")
+HEADING = re.compile(r"^\s{0,3}#{1,6}(\s|$)")
+
+
+def list_problems(body: str) -> list[str]:
+    """Every Markdown list starts after a blank line (or a heading, or another list item). Buttondown's renderer
+    (Python-Markdown) folds a list that sits directly under a paragraph line, e.g. an italic sub-heading, into
+    that paragraph: "- A v. B - C v. D ...". Checked against Python-Markdown 3.10: a list right after a "## heading"
+    line renders as a list, and a heading glued to text above or below renders as a heading, so those are fine.
+    Flagged: a list item ("- ", "* ", "+ ", "1. ") whose previous line is non-blank, not a heading, not a list item,
+    and not an indented continuation of a list item. Fenced code blocks are ignored."""
+    out = []
+    prev = ""            # previous line outside code fences, "" for blank
+    in_list = False      # the last non-blank line belongs to a list item
+    fence = None
+    for n, line in enumerate(body.split("\n"), 1):
+        f = FENCE.match(line)
+        if fence:
+            if f and f.group(1) == fence:
+                fence, prev, in_list = None, "", False
+            continue
+        if f:
+            fence = f.group(1)
+            continue
+        if not line.strip():
+            prev = ""
+            continue
+        if LIST_ITEM.match(line) and not HRULE.match(line):
+            if prev and not in_list and not HEADING.match(prev):
+                out.append(f"line {n}: list item directly under text, with no blank line between: "
+                           f"{prev.strip()[:60]!r} then {line.strip()[:60]!r}")
+            in_list = True
+        elif in_list and line[:1] in (" ", "\t"):
+            pass         # indented continuation of the list item
+        else:
+            in_list = False
+        prev = line
+    return out

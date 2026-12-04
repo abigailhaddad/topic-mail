@@ -113,3 +113,63 @@ def test_footer_problems():
     assert checks.footer_problems("Body.\n\n" + f, how_url("x"), "https://github.com/a/x", True)
     assert checks.footer_problems("Claude says hi.\n\n" + footer(how_url("x"), "r") + "\n", how_url("x"), "r", True)
     assert checks.footer_problems(f + "\n\nTrailing line\n", how_url("x"), "https://github.com/a/x", False)
+
+
+# ---------- list_problems ----------
+
+DEC4 = """## Board decisions
+
+*Nonprecedential decisions*
+- A v. B
+- C v. D
+
+*Precedential decisions*
+* E v. F
+"""
+DEC4_FIXED = DEC4.replace("*\n- A", "*\n\n- A").replace("*\n* E", "*\n\n* E")
+
+
+def test_list_problems_dec4_shape_fails():
+    out = checks.list_problems(DEC4)
+    assert len(out) == 2 and "line 4" in out[0] and "Nonprecedential" in out[0] and "line 8" in out[1]
+
+
+def test_list_problems_fixed_shape_passes():
+    assert not checks.list_problems(DEC4_FIXED)
+
+
+def test_list_problems_heading_then_list_and_glued_heading_are_fine():
+    # verified with Python-Markdown 3.10: both render as a heading plus a list / paragraph
+    assert not checks.list_problems("## Heading\n- a\n- b\n\ntext\n## Glued\ntext\n")
+
+
+def test_list_problems_numbered_and_plus():
+    assert checks.list_problems("Intro:\n1. a\n2. b\n")
+    assert checks.list_problems("Intro:\n1) a\n")
+    assert checks.list_problems("Intro:\n+ a\n")
+    assert not checks.list_problems("Intro:\n\n1. a\n2. b\n")
+
+
+def test_list_problems_code_fences_ignored():
+    assert not checks.list_problems("Run:\n\n```\ntext\n- not a list\n1. nor this\n```\n\nafter\n")
+    assert not checks.list_problems("Run:\n\n~~~\ntext\n- x\n~~~\n")
+    # the text after a closed fence is checked again
+    assert checks.list_problems("```\nx\n```\n\nsome text\n- a\n")
+
+
+def test_list_problems_nested_and_continuation_items():
+    assert not checks.list_problems("- a\n  - b\n    - c\n- d\n")
+    assert not checks.list_problems("- a\n  wrapped line\n  - b\n- c\n")
+    assert not checks.list_problems("1. a\n   - b\n2. c\n")
+    # an indented item under a plain paragraph is still folded into it
+    assert checks.list_problems("para\n  - b\n")
+
+
+def test_list_problems_not_lists():
+    assert not checks.list_problems("*italic*\n**bold**\n-5 degrees\n* * *\n---\n")
+    assert not checks.list_problems("")
+
+
+def test_list_problems_year_with_period_counts_as_a_numbered_item():
+    # "2026. A year" is an ordered-list item to Python-Markdown too, so a line like this under text is flagged
+    assert checks.list_problems("Since\n2026. A year\n")

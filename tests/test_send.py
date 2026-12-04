@@ -205,12 +205,24 @@ def test_publish_date_schedules(bd):
 
 
 @pytest.mark.parametrize("kw,msg", [({"mode": "publish"}, "mode must be"), ({"edition": ""}, "edition is required"),
-                                    ({"body": "---\ntitle: x"}, "frontmatter")])
+                                    ({"body": "---\ntitle: x"}, "frontmatter"),
+                                    ({"body": "*Sub*\n- A v. B\n- C v. D"}, "line 2: list item directly under text")])
 def test_bad_arguments_write_nothing(bd, kw, msg):
     args = {"topic": "RFP Watch", "subject": "s", "body": "b", "edition": "x", "mode": "draft", **kw}
     with pytest.raises(tm.TopicMailError, match=msg):
         tm.send(**args)
     assert bd.writes() == []
+
+
+@pytest.mark.parametrize("mode", ["dry-run", "draft", "send"])
+def test_list_without_blank_line_is_refused_in_every_mode(bd, mode):
+    with pytest.raises(tm.TopicMailError, match="A v. B"):
+        tm.send("RFP Watch", "s", "*Sub*\n- A v. B\n- C v. D", edition="x", mode=mode)
+    assert bd.calls == [] and bd.writes() == []
+
+
+def test_list_with_blank_line_goes_through(bd):
+    tm.send("RFP Watch", "s", "*Sub*\n\n- A v. B\n- C v. D", edition="x", mode="draft")
 
 
 def test_missing_key(monkeypatch):

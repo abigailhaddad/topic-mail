@@ -28,6 +28,10 @@ The key comes from `BUTTONDOWN_API_KEY` (or `api_key=`) and is never printed.
 
 - The topic must match exactly one tag. An unknown topic is an error, because an email with no
   filter would go to the whole list.
+- The body must not start with `---`, and every Markdown list must start after a blank line (or a heading). Buttondown's
+  renderer folds a list sitting directly under a text line, such as an italic sub-heading, into that paragraph.
+  `send()` refuses such a body in every mode, dry-run included; `checks.list_problems(body)` is the same check for a
+  repo's own tests.
 - An edition is sent once. Every email carries `topic` and `edition` in its metadata, and a second
   call for the same pair does nothing if the first was sent or scheduled. If it's still a draft,
   the draft is updated instead of duplicated.

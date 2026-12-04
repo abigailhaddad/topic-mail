@@ -29,6 +29,8 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from . import checks
+
 API = "https://api.buttondown.com/v1"
 API_VERSION = "2026-04-01"
 MODES = ("dry-run", "draft", "send")
@@ -169,6 +171,10 @@ def send(topic: str, subject: str, body: str, edition: str, *, mode: str = "draf
         raise TopicMailError(f"edition {edition!r} is an example: examples are drafts and test copies, never sent")
     if body.lstrip().startswith("---"):
         raise TopicMailError("body starts with '---', which Buttondown reads as frontmatter")
+    problems = checks.list_problems(body)
+    if problems:
+        raise TopicMailError("body has a list Buttondown would fold into the paragraph above it (add a blank line "
+                             "before the list):\n" + "\n".join(problems))
     key = _key(api_key)
     tag_id = topic_tag_id(topic, key)
     existing = find_edition(topic, edition, key)

@@ -30,24 +30,24 @@ const S = { scheduled: "true" };   // act as the scheduled run
 // a few hours later, with the same inputs. A run that sent makes the retry exit before any model call (each repo's
 // rerun guard); a run that held (topic_mail.LLMCheck) gets one more try. Nothing retries a third time: after the
 // retry, a held week waits for a manual run. tracker-retry and regs-retry predate this; ja runs hourly and caps its
-// own held retries at two per edition. A *-retry job is enabled only once its repo's guard is on main, since the
-// Worker dispatches main. None of these workflows has a GitHub `schedule:` any more (removed 2026-12-01): this Worker is the only
+// own held retries at two per edition. Each *-retry job was enabled once its repo's guard was on main (all merged 2026-12-06),
+// since the Worker dispatches main. None of these workflows has a GitHub `schedule:` any more (removed 2026-12-01): this Worker is the only
 // thing that starts their scheduled runs.
 export const JOBS = [
   // Mondays
   { id: "rfp-weekly", repo: "federal-solicitations", workflow: "weekly.yml", et: "0 5 * * 1", inputs: S, enabled: true },
-  { id: "rfp-retry", repo: "federal-solicitations", workflow: "weekly.yml", et: "30 11 * * 1", inputs: S, enabled: false },   // after the up-to-3h main run; guard: federal-solicitations#6
+  { id: "rfp-retry", repo: "federal-solicitations", workflow: "weekly.yml", et: "30 11 * * 1", inputs: S, enabled: true },   // after the up-to-3h main run; guard merged 2026-12-06
   { id: "cba-refresh", repo: "opm-cba-archive", workflow: "weekly.yml", et: "17 6 * * 1", inputs: S, enabled: true },
   { id: "eeoc-weekly", repo: "eeoc-digest", workflow: "weekly.yml", et: "0 7 * * 1", inputs: S, enabled: true },
-  { id: "eeoc-retry", repo: "eeoc-digest", workflow: "weekly.yml", et: "30 9 * * 1", inputs: S, enabled: false },   // guard: eeoc-digest#3
+  { id: "eeoc-retry", repo: "eeoc-digest", workflow: "weekly.yml", et: "30 9 * * 1", inputs: S, enabled: true },   // guard merged 2026-12-06
   { id: "fr-weekly", repo: "federal-register", workflow: "fr-ai-weekly.yml", et: "0 9 * * 1", inputs: S, enabled: true },
-  { id: "fr-retry", repo: "federal-register", workflow: "fr-ai-weekly.yml", et: "30 11 * * 1", inputs: S, enabled: false },   // guard: federal-register#24
+  { id: "fr-retry", repo: "federal-register", workflow: "fr-ai-weekly.yml", et: "30 11 * * 1", inputs: S, enabled: true },   // guard merged 2026-12-06
   // Tuesdays
   { id: "usajobs-weekly", repo: "usajobs-weekly", workflow: "weekly.yml", et: "0 9 * * 2", inputs: S, enabled: true },
-  { id: "usajobs-retry", repo: "usajobs-weekly", workflow: "weekly.yml", et: "30 11 * * 2", inputs: S, enabled: false },   // guard: usajobs-weekly#5
+  { id: "usajobs-retry", repo: "usajobs-weekly", workflow: "weekly.yml", et: "30 11 * * 2", inputs: S, enabled: true },   // guard merged 2026-12-06
   // Wednesdays
   { id: "congress-weekly", repo: "congress-ai-weekly", workflow: "weekly.yml", et: "0 7 * * 3", inputs: S, enabled: true },
-  { id: "congress-retry", repo: "congress-ai-weekly", workflow: "weekly.yml", et: "30 9 * * 3", inputs: S, enabled: false },   // guard: congress-ai-weekly#2
+  { id: "congress-retry", repo: "congress-ai-weekly", workflow: "weekly.yml", et: "30 9 * * 3", inputs: S, enabled: true },   // guard merged 2026-12-06
   { id: "tracker-weekly", repo: "tracker-weekly", workflow: "weekly.yml", et: "0 7 * * 3", inputs: S, enabled: true },
   { id: "tracker-retry", repo: "tracker-weekly", workflow: "weekly.yml", et: "30 9 * * 3", inputs: { ...S, retry: "true" }, enabled: true },
   { id: "oira-refresh", repo: "oira-meetings", workflow: "refresh.yml", et: "0 8 * * 3", inputs: {}, enabled: true },
@@ -59,12 +59,12 @@ export const JOBS = [
   // Fridays
   { id: "regs-retry", repo: "reg-comments-weekly", workflow: "weekly.yml", et: "0 9 * * 5", inputs: S, enabled: true },
   { id: "boards-weekly", repo: "boards-weekly", workflow: "weekly.yml", et: "0 9 * * 5", inputs: S, enabled: true },
-  { id: "boards-retry", repo: "boards-weekly", workflow: "weekly.yml", et: "30 11 * * 5", inputs: S, enabled: false },   // guard: boards-weekly#9
+  { id: "boards-retry", repo: "boards-weekly", workflow: "weekly.yml", et: "30 11 * * 5", inputs: S, enabled: true },   // guard merged 2026-12-06
   // Daily
   { id: "usaspending-refresh", repo: "usaspending", workflow: "refresh.yml", et: "23 4 * * *", inputs: {}, enabled: true },
   { id: "fr-mirror", repo: "federal-register", workflow: "mirror-daily.yml", et: "0 8 * * *", inputs: {}, enabled: true },
   { id: "ota-daily", repo: "ota-watch", workflow: "weekly.yml", et: "0 7 * * *", inputs: S, enabled: true },
-  { id: "ota-retry", repo: "ota-watch", workflow: "weekly.yml", et: "30 9 * * 1", inputs: S, enabled: false },   // Mondays only (the email day); guard: ota-watch#12
+  { id: "ota-retry", repo: "ota-watch", workflow: "weekly.yml", et: "30 9 * * 1", inputs: S, enabled: true },   // Mondays only (the email day); guard merged 2026-12-06
   { id: "usaspending-email", repo: "usaspending", workflow: "usaspending_digest.yml", et: "47 10 * * *", inputs: S, enabled: true },
   { id: "opm-email", repo: "opm_ehri_data-1", workflow: "opm_digest.yml", et: "30 11 * * *", inputs: S, enabled: true },
   { id: "dod-scrape", repo: "dod", workflow: "daily.yml", et: "0 16 * * *", inputs: {}, enabled: true },

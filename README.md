@@ -68,7 +68,8 @@ Each Federal Data Stories pipeline repo used to carry its own copy of these. Pin
 
 The rule (2026-12-06): a send never goes out when the run's model calls didn't all work. Any call that still fails
 after its own retries holds the send, whatever it was for (picks, summaries, an opening, a subject line), and so do
-a missing `ANTHROPIC_API_KEY` and upstream extraction failures for items in the email's window. A sentence the
+a missing `ANTHROPIC_API_KEY` and upstream extraction failures for items in the email's window. So does a spend or cost cap that leaves items unread (2026-12-05): record each with
+`llm.capped(what, why)`; a pipeline that keeps hitting its cap needs a higher cap, not a thinner email. A sentence the
 pipeline's own checks reject is not a failure.
 
 Make one `LLMCheck()` per run, record each failure (`llm.failed(what, exc)`, or wrap a call with

@@ -10,7 +10,9 @@ function fakeGitHub(runsFor = () => 0) {
   globalThis.fetch = async (url, init = {}) => {
     calls.push({ url, method: init.method || "GET", body: init.body && JSON.parse(init.body), auth: init.headers.Authorization });
     if (init.method === "POST") return new Response(null, { status: 204 });
-    return new Response(JSON.stringify({ total_count: runsFor(url) }), { status: 200 });
+    const n = runsFor(url);
+    const runs = Array.from({ length: n }, () => ({ display_title: "Weekly [scheduled]", created_at: "2026-12-09T12:00:00Z" }));
+    return new Response(JSON.stringify({ total_count: n, workflow_runs: runs }), { status: 200 });
   };
   return calls;
 }
@@ -115,7 +117,7 @@ test("watchdog re-dispatches only a due run that never started", async () => {
   const r = await watchdog(env, at("2026-12-07T15:50:00Z"));
   assert.deepEqual(r.redispatched, ["fr-weekly"]);
   const get = calls.find((c) => c.method === "GET" && c.url.includes("/federal-register/"));
-  assert.ok(get.url.endsWith("/actions/workflows/fr-ai-weekly.yml/runs?created=%3E%3D2026-12-07T14:00:00Z&per_page=1"));
+  assert.ok(get.url.endsWith("/actions/workflows/fr-ai-weekly.yml/runs?created=%3E%3D2026-12-07T14:00:00Z&per_page=100"));
   const posts = calls.filter((c) => c.method === "POST");
   assert.equal(posts.length, 1);
   assert.deepEqual(posts[0].body, { ref: "main", inputs: { scheduled: "true" } });
@@ -188,4 +190,21 @@ test("missed.mjs reports a GitHub error as a problem, not as fine", async () => 
   globalThis.fetch = async () => new Response("bad credentials", { status: 401 });
   const r = await missed(env, at("2026-12-09T23:40:00Z"));
   assert.ok(r.errors.length > 0 && r.errors[0].includes("401"));
+});
+
+
+test("a scheduled job counts only [scheduled] runs (or runs from before the marker); other jobs count any run", async () => {
+  const { startedSince, MARKED_SINCE } = await import("./worker.js");
+  const sched = JOBS.find((j) => j.id === "tracker-weekly");
+  const refresh = JOBS.find((j) => j.id === "fr-mirror");
+  const reply = (runs) => { globalThis.fetch = async () => new Response(JSON.stringify({ total_count: runs.length, workflow_runs: runs }), { status: 200 }); };
+  const after = new Date(MARKED_SINCE + 86_400_000).toISOString();
+  const before = new Date(MARKED_SINCE - 3_600_000).toISOString();
+  reply([{ display_title: "Weekly tracker emails", created_at: after }]);              // a manual test run
+  assert.equal(await startedSince(env, sched, MARKED_SINCE), false);
+  assert.equal(await startedSince(env, refresh, MARKED_SINCE), true);
+  reply([{ display_title: "Weekly tracker emails [scheduled]", created_at: after }]);
+  assert.equal(await startedSince(env, sched, MARKED_SINCE), true);
+  reply([{ display_title: "Weekly tracker emails", created_at: before }]);             // before the run-name existed
+  assert.equal(await startedSince(env, sched, MARKED_SINCE - 7_200_000), true);
 });

@@ -65,13 +65,16 @@ test("the Eastern table, one week (December, EST)", async () => {
     for (const id of r.due) seen.push(`${id} ${new Date(t).toISOString().slice(0, 16)}`);
   }
   const weekly = seen.filter((s) => !/(usaspending|ota-daily|opm-email|dod-scrape|hub-deploy|fr-mirror)/.test(s));
+  // (ota-retry is a weekly job: Mondays only)
   assert.deepEqual(weekly, [
     "rfp-weekly 2026-12-07T10:00", "cba-refresh 2026-12-07T11:17", "eeoc-weekly 2026-12-07T12:00",
-    "fr-weekly 2026-12-07T14:00", "usajobs-weekly 2026-12-08T14:00",
+    "fr-weekly 2026-12-07T14:00", "eeoc-retry 2026-12-07T14:30", "ota-retry 2026-12-07T14:30",
+    "rfp-retry 2026-12-07T16:30", "fr-retry 2026-12-07T16:30",
+    "usajobs-weekly 2026-12-08T14:00", "usajobs-retry 2026-12-08T16:30",
     "congress-weekly 2026-12-09T12:00", "tracker-weekly 2026-12-09T12:00", "oira-refresh 2026-12-09T13:00",
-    "cba-email 2026-12-09T14:00", "tracker-retry 2026-12-09T14:30",
+    "cba-email 2026-12-09T14:00", "congress-retry 2026-12-09T14:30", "tracker-retry 2026-12-09T14:30",
     "dod-weekly 2026-12-10T14:00", "oira-email 2026-12-10T14:00", "regs-weekly 2026-12-10T14:00",
-    "regs-retry 2026-12-11T14:00", "boards-weekly 2026-12-11T14:00",
+    "regs-retry 2026-12-11T14:00", "boards-weekly 2026-12-11T14:00", "boards-retry 2026-12-11T16:30",
   ]);
   assert.equal(seen.filter((s) => s.startsWith("hub-deploy ")).length, 7);
   assert.ok(seen.includes("usaspending-refresh 2026-12-07T09:23") && seen.includes("dod-scrape 2026-12-07T21:00"));
@@ -90,9 +93,22 @@ test("disabled jobs are never dispatched or watched", async () => {
   assert.ok(!calls.some((c) => /usajobs-weekly/.test(c.url)));
 });
 
-test("every job is on", () => {
-  // all GitHub schedules were removed 2026-12-01; a disabled job would simply never run
-  assert.deepEqual(JOBS.filter((j) => !j.enabled).map((j) => j.id), []);
+test("every job is on except retries waiting for their repo's rerun guard", () => {
+  // all GitHub schedules were removed 2026-12-01; a disabled job would simply never run. A *-retry stays off until the
+  // repo's rerun guard is merged (the Worker dispatches main).
+  assert.deepEqual(JOBS.filter((j) => !j.enabled).map((j) => j.id).sort(),
+    ["boards-retry", "congress-retry", "eeoc-retry", "fr-retry", "ota-retry", "rfp-retry", "usajobs-retry"]);
+});
+
+test("each newsletter is tried at most twice: one retry per main run, same workflow and inputs", () => {
+  const retries = JOBS.filter((j) => j.id.endsWith("-retry"));
+  for (const r of retries) {
+    const main = JOBS.filter((j) => !j.id.endsWith("-retry") && j.repo === r.repo && j.workflow === r.workflow);
+    assert.ok(main.length >= 1, `${r.id} has a main job`);
+    assert.equal(retries.filter((x) => x.repo === r.repo && x.workflow === r.workflow).length, 1, `${r.id} is the only retry`);
+    assert.equal(r.inputs.scheduled, "true");
+  }
+  assert.ok(!JOBS.some((j) => j.repo === "federal-ja-documents"));   // ja caps its own held retries (hourly)
 });
 
 test("watchdog re-dispatches only a due run that never started", async () => {

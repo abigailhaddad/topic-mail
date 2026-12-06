@@ -17,6 +17,8 @@ it too (`scheduled: ${{ inputs.scheduled }}`). So the dispatch sends when `SEND_
 otherwise, just as the schedule did. A plain manual dispatch is unchanged: a dry run or draft unless told otherwise.
 Tracker's retry also passes `retry: "true"`, which adds `--skip-if-sent`.
 
+Two tries, then stop (owner, 2026-12-05): every newsletter has its main run and exactly one retry a few hours later. A run that sent makes the retry exit before any model call (each repo's rerun guard); a held run gets one more try, and after that a held week waits for a manual run. Each new `*-retry` job is off until its repo's guard is merged, since the Worker dispatches main. federal-ja-documents runs hourly and caps its own held retries at two per day.
+
 Workflows whose dispatch was already the same as their scheduled run get no inputs: the data refreshes and the hub
 deploy.
 
@@ -32,11 +34,16 @@ The table is `JOBS` in `worker.js`:
 | Job | Repository / workflow | Eastern time | Inputs | On |
 |---|---|---|---|---|
 | rfp-weekly | federal-solicitations / weekly.yml | Mon 5:00 am | scheduled | yes |
+| rfp-retry | federal-solicitations / weekly.yml | Mon 11:30 am | scheduled | after #6 merges |
 | cba-refresh | opm-cba-archive / weekly.yml | Mon 6:17 am | scheduled | yes |
 | eeoc-weekly | eeoc-digest / weekly.yml | Mon 7:00 am | scheduled | yes |
+| eeoc-retry | eeoc-digest / weekly.yml | Mon 9:30 am | scheduled | after #3 merges |
 | fr-weekly | federal-register / fr-ai-weekly.yml | Mon 9:00 am | scheduled | yes |
+| fr-retry | federal-register / fr-ai-weekly.yml | Mon 11:30 am | scheduled | after #24 merges |
 | usajobs-weekly | usajobs-weekly / weekly.yml | Tue 9:00 am | scheduled | yes |
+| usajobs-retry | usajobs-weekly / weekly.yml | Tue 11:30 am | scheduled | after #5 merges |
 | congress-weekly | congress-ai-weekly / weekly.yml | Wed 7:00 am | scheduled | yes |
+| congress-retry | congress-ai-weekly / weekly.yml | Wed 9:30 am | scheduled | after #2 merges |
 | tracker-weekly | tracker-weekly / weekly.yml | Wed 7:00 am | scheduled | yes |
 | oira-refresh | oira-meetings / refresh.yml | Wed 8:00 am | none | yes |
 | cba-email | opm-cba-archive / cba_digest.yml | Wed 9:00 am | scheduled | yes |
@@ -46,8 +53,10 @@ The table is `JOBS` in `worker.js`:
 | regs-weekly | reg-comments-weekly / weekly.yml | Thu 9:00 am | scheduled | yes |
 | regs-retry | reg-comments-weekly / weekly.yml | Fri 9:00 am | scheduled | yes |
 | boards-weekly | boards-weekly / weekly.yml | Fri 9:00 am | scheduled | yes |
+| boards-retry | boards-weekly / weekly.yml | Fri 11:30 am | scheduled | after #9 merges |
 | usaspending-refresh | usaspending / refresh.yml | daily 4:23 am | none | yes |
 | ota-daily | ota-watch / weekly.yml | daily 7:00 am | scheduled | yes |
+| ota-retry | ota-watch / weekly.yml | Mon 9:30 am | scheduled | after #12 merges |
 | fr-mirror | federal-register / mirror-daily.yml | daily 8:00 am | none | yes |
 | usaspending-email | usaspending / usaspending_digest.yml | daily 10:47 am | scheduled | yes |
 | opm-email | opm_ehri_data-1 / opm_digest.yml | daily 11:30 am | scheduled | yes |

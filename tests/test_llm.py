@@ -74,3 +74,55 @@ def test_send_with_capped_items_is_held(bd, monkeypatch):
         tm.send("RFP Watch", "S", BODY, "2026-11-30", mode="send", llm=c)
     assert "spend cap" in e.value.problems[0]
     assert [e["status"] for e in bd.emails.values()] == ["draft"]
+
+
+# ---------- revised 2026-12-05: hold when our side breaks or most items fail, not for one item ----------
+
+def test_one_item_failure_or_refusal_does_not_hold(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    c = LLMCheck()
+    c.items(10)
+    c.item_failed("document 2026-1", "HTTP 404")
+    c.refused("pick 2026-2")
+    assert c.problems == [] and len(c.notes) == 2 and not c.items_over_share
+    assert c.summary()["item_failures"] == c.notes and c.summary()["items"] == 10
+
+
+@pytest.mark.parametrize("failures, items, holds", [(5, 10, False), (6, 10, True), (1, 1, True), (1, 3, False)])
+def test_more_than_half_of_items_failing_holds(monkeypatch, failures, items, holds):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    c = LLMCheck()
+    c.items(items)
+    for i in range(failures):
+        c.item_failed(f"doc {i}", "no text")
+    assert bool(c.problems) is holds and (c.notes == []) is holds
+    if holds:
+        assert c.problems[0].startswith(f"{failures} of {items} items failed, more than 50%")
+
+
+def test_item_failures_with_no_item_count_hold(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    c = LLMCheck()
+    c.item_failed("doc 1")
+    assert "no item count given" in c.problems[0]
+
+
+def test_a_source_down_holds_and_one_api_failure_still_holds(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    c = LLMCheck()
+    c.items(100)
+    c.source_down("mirror mspb", OSError("timed out"))
+    assert c.problems == ["1 source(s) couldn't be read: mirror mspb: OSError: timed out"]
+    d = LLMCheck()
+    d.items(100)
+    d.failed("subject", RuntimeError("credit balance is too low"))
+    assert len(d.problems) == 1 and "credit balance" in d.problems[0]
+
+
+def test_send_with_only_minor_item_failures_sends(bd, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    c = LLMCheck()
+    c.items(4)
+    c.item_failed("doc 1", "HTTP 404")
+    tm.send("RFP Watch", "S", BODY, "2026-11-30", mode="send", llm=c)
+    assert [e["status"] for e in bd.emails.values()] != ["draft"]

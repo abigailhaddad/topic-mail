@@ -68,9 +68,15 @@ Each Federal Data Stories pipeline repo used to carry its own copy of these. Pin
 
 The rule (2026-12-06): a send never goes out when the run's model calls didn't all work. Any call that still fails
 after its own retries holds the send, whatever it was for (picks, summaries, an opening, a subject line), and so do
-a missing `ANTHROPIC_API_KEY` and upstream extraction failures for items in the email's window. So does a spend or cost cap that leaves items unread (2026-12-05): record each with
+a missing `ANTHROPIC_API_KEY`. So does a spend or cost cap that leaves items unread (2026-12-05): record each with
 `llm.capped(what, why)`; a pipeline that keeps hitting its cap needs a higher cap, not a thinner email. A sentence the
 pipeline's own checks reject is not a failure.
+
+Revised 2026-12-05: hold when our side breaks (no key, an API call failing after retries, e.g. a key out of credit; a
+cap), when a whole source can't be read (`llm.source_down(what, why)`), or when more than half of the run's items
+fail one by one. One item that breaks on the government or mirror side (`llm.item_failed(what, why)`) or one document
+the model refuses (`llm.refused(what)`) doesn't hold: it goes out as a plain line and `llm.notes` lists it. Count the
+run's items with `llm.items(n)` (`ITEM_FAILURE_SHARE` = 0.5; item failures with no count hold).
 
 Make one `LLMCheck()` per run, record each failure (`llm.failed(what, exc)`, or wrap a call with
 `llm.call(what, fn, ..., fallback=...)`), and pass it to `send(..., llm=llm)`. With mode `send` and any

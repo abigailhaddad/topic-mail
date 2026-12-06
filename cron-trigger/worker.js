@@ -174,12 +174,22 @@ async function dispatch(env, job, why) {
   return false;
 }
 
-// Has a run of the job's workflow been created at or after `dueMs`?
+// A job that acts as the scheduled run (inputs.scheduled "true") counts only runs whose name ends in "[scheduled]":
+// each such workflow's run-name adds it for the Worker's dispatch, not for a manual test run, which used to count and
+// could hide a missed scheduled run (2026-12-06). Runs created before MARKED_SINCE count whatever their name: the
+// workflows got the run-name then. A job without that input (a refresh, a deploy) counts any run.
+export const MARKED_SINCE = Date.parse("2026-12-07T00:00:00Z");   // must be after the 15 run-name PRs merged; later is safe
+export const MARK = "[scheduled]";
+
+// Has a run of the job's workflow (that counts, see above) been created at or after `dueMs`?
 export async function startedSince(env, job, dueMs) {
   const since = new Date(dueMs).toISOString().replace(/\.\d{3}Z$/, "Z");
-  const r = await gh(env, `${job.repo}/actions/workflows/${job.workflow}/runs?created=%3E%3D${since}&per_page=1`);
+  const r = await gh(env, `${job.repo}/actions/workflows/${job.workflow}/runs?created=%3E%3D${since}&per_page=100`);
   if (r.status !== 200) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
-  return (await r.json()).total_count > 0;
+  const body = await r.json();
+  if (job.inputs.scheduled !== "true") return body.total_count > 0;
+  return (body.workflow_runs || []).some((x) => (x.display_title || "").endsWith(MARK)
+    || Date.parse(x.created_at) < MARKED_SINCE);
 }
 
 // ---- the two passes ---------------------------------------------------------------------------------------------

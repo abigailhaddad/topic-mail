@@ -30,7 +30,7 @@ import json
 import re
 from pathlib import Path
 
-SENT = frozenset({"about_to_send", "in_flight", "sent", "scheduled", "imported"})
+from .core import DONE as SENT   # one list of "sent or sending" statuses, shared with send()
 REQUIRED = ("topic", "slug", "week", "subject", "sent_at")
 FILE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\.md$")
 
@@ -84,6 +84,21 @@ def _is_example(path: Path) -> bool:
     except PostError:
         return False   # unreadable: keep it and let the post checks report it
     return meta.get("example", "false").strip().lower() == "true"
+
+
+def sent_copy(result: dict, subject: str, body: str) -> tuple[str, str, str]:
+    """(subject, body, sent_at) for a post: when send() skipped an edition that was already sent, what Buttondown
+    has (a rerun rebuilds the text, which may differ from what went out); otherwise the text just sent and now.
+    Use it for every write_post after a send, so the archive shows what readers got."""
+    if str(result.get("action", "")).startswith("skipped: already sent") and result.get("body"):
+        when = result.get("publish_date") or now_utc()
+        try:
+            when = dt.datetime.fromisoformat(when.replace("Z", "+00:00")).astimezone(dt.timezone.utc) \
+                .strftime("%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:
+            when = now_utc()
+        return result.get("subject") or subject, result["body"], when
+    return subject, body, now_utc()
 
 
 def was_sent(result: dict) -> bool:

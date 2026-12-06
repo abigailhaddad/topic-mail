@@ -10,7 +10,9 @@ What send() does, in order:
 1. Looks up the topic's tag by exact name. An unknown topic is an error: an email with no
    filter would go to the whole list.
 2. Looks for an email already made for this topic and edition (metadata topic + edition).
-   If one was sent or scheduled, it does nothing. If a draft exists, it reuses it.
+   If one was sent or scheduled, it does nothing (the result carries what Buttondown has: subject, body,
+   publish_date, so a post written afterwards matches what was emailed). If a draft exists, it reuses it.
+   Any other status (errored, or one not known here) is an error: nothing is sent, and the run fails.
 3. Saves the email as a draft with the tag filter, then reads it back and checks that
    Buttondown stored exactly that filter and metadata. Nothing has been sent yet.
 4. preview_to: emails a test copy of the draft to those addresses only.
@@ -35,7 +37,12 @@ from . import checks
 API = "https://api.buttondown.com/v1"
 API_VERSION = "2026-04-01"
 MODES = ("dry-run", "draft", "send")
-DONE = {"about_to_send", "scheduled", "in_flight", "sent", "partially_sent", "resending", "throttled", "paused"}
+# Statuses that mean Buttondown has sent the email, is sending it, or will send it: a rerun does nothing. "draft" is
+# reused. ANY other status (errored, or one Buttondown adds later) stops the run with an error, which opens the
+# failure issue: an errored email may have reached some subscribers, so neither resending nor skipping is safe
+# without a person looking (owner, 2026-12-05: "hold and alert"). posts.SENT is this same set.
+DONE = frozenset({"about_to_send", "scheduled", "in_flight", "sent", "partially_sent", "resending", "throttled",
+                  "paused", "imported"})
 LOOKBACK_DAYS = 45
 
 
@@ -199,7 +206,14 @@ def send(topic: str, subject: str, body: str, edition: str, *, mode: str = "draf
     if done:
         e = done[0]
         return {"action": "skipped: already sent or scheduled", "id": e.get("id"), "status": e.get("status"),
-                "url": e.get("absolute_url")}
+                "url": e.get("absolute_url"), "subject": e.get("subject"), "body": e.get("body"),
+                "publish_date": e.get("publish_date")}
+    odd = [e for e in existing if e.get("status") != "draft"]
+    if odd:
+        raise TopicMailError(
+            f"{topic!r} {edition}: Buttondown has email {odd[0].get('id')} with status {odd[0].get('status')!r}, "
+            "which is neither sent nor a draft. It may have reached some subscribers, so nothing was sent or "
+            "resent. Look at it in Buttondown; delete it (or mark it sent) before rerunning.")
     drafts = [e for e in existing if e.get("status") == "draft"]
     payload = {"subject": subject, "body": body, "status": "draft", "filters": _filters(tag_id),
                "metadata": {"topic": topic, "edition": edition, "sent_by": "topic-mail"}}

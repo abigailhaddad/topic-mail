@@ -39,6 +39,9 @@ The key comes from `BUTTONDOWN_API_KEY` (or `api_key=`) and is never printed.
   exactly the topic filter and metadata.
 - A create or send that fails with a network error or a 5xx isn't retried, since it may have gone
   through. Rerunning is safe, because the edition check finds it.
+- An email for the edition whose status is neither sent/sending nor a draft (`errored`, or a status Buttondown adds
+  later) stops the run with an error and sends nothing (owner, 2026-12-05: hold and alert). It may have reached some
+  subscribers; look at it in Buttondown, then delete it or mark it sent before rerunning.
 
 ## Adding a topic
 
@@ -83,6 +86,13 @@ Make one `LLMCheck()` per run, record each failure (`llm.failed(what, exc)`, or 
 `llm.problems`, send() saves the draft and raises `HeldSend`; catch it and return `HELD_EXIT`. A week that looks
 quiet must check `llm.problems` before skipping the send, since failed calls can make a busy week look empty.
 
+### Quiet weeks: `topic_mail.quiet_exit`
+
+The standard (2026-12-05): a week with nothing to send looks exactly like a source that failed or went stale, so a
+pipeline never returns 0 from a quiet week before its own freshness and coverage checks run. Then
+`return quiet_exit(problems, label)`: 0 when `problems` is empty, otherwise it prints them and returns `HELD_EXIT` in
+every mode, so the run fails and `notify.yml` opens the issue.
+
 ### Model call retries: `topic_mail.anthropic_client`
 
 `anthropic_client(**kwargs)` is an `anthropic.Anthropic` that retries what the SDK retries (429, 5xx incl. 529
@@ -100,11 +110,13 @@ much the run used. Needs `anthropic` (the `topic-mail[anthropic]` extra, or the 
 from topic_mail import posts
 
 if posts.was_sent(result):   # result = send(...)
-    posts.write_post(ROOT, tag, slug, week, subject, body)               # sent_at defaults to now, UTC
+    s, b, when = posts.sent_copy(result, subject, body)   # on a rerun, what Buttondown actually sent
+    posts.write_post(ROOT, tag, slug, week, s, b, sent_at=when)
 posts.write_post(ROOT, tag, slug, week, subject, body, example=True)     # a published example: `example: true`
 ```
 
-A post already written for a sent edition is never overwritten (a rerun leaves what readers got); an example
+Use `sent_copy`: when a send went out but the post wasn't committed (a failed push), the rerun gets "skipped: already
+sent" and would otherwise write the rebuilt text, which may not be what readers got. A post already written for a sent edition is never overwritten (a rerun leaves what readers got); an example
 post is replaced by the real send or a newer example.
 
 `week` is the edition's Monday, or the 1st of the month for a monthly topic (`posts.monday(d)`,
@@ -161,7 +173,16 @@ gets `--mode draft --example --preview-to "$PREVIEW_TO"`. Any other dispatch get
 continue`, and others).
 
 `.github/workflows/notify.yml` (`workflow_call`): when the run fails or is cancelled, it opens an issue, or comments
-on the open one. Example and dry-run dispatches are skipped. The caller example is at the top of the file.
+on the open one. Example and dry-run dispatches are skipped. The caller example is at the top of the file. It is a
+separate job, so it also fires when the main job times out ("cancelled"), which an `if: failure()` step never sees:
+every scheduled workflow in every pipeline and mirror repo should use it instead of its own failure step.
+
+Every workflow that can send, or push to git, gets a `concurrency:` group (`group: ${{ github.workflow }}`,
+`cancel-in-progress: false`), so a manual run on top of a scheduled one waits instead of racing it.
+
+`.github/workflows/missed-runs.yml` (daily, here): `cron-trigger/missed.mjs` checks that every enabled Worker job got
+a run in the last 50 hours and opens an issue here when one didn't. It is the only alert for a Worker that stopped
+(expired `GITHUB_TOKEN`, failed deploy); the Worker's own errors show only in the Cloudflare dashboard.
 
 ## Tests
 

@@ -14,6 +14,10 @@
     except HeldSend:
         return HELD_EXIT
 
+    from topic_mail import quiet_exit
+    if not items:                    # a quiet week: run the data's freshness/coverage checks FIRST, then
+        return quiet_exit(freshness_problems, "Jones Act")   # 0 only when the data was current and complete
+
 See send() for the modes and what is checked before anything goes out; posts, footer and checks for the rest.
 """
 
@@ -25,5 +29,22 @@ from .footer import footer, how_url
 
 HELD_EXIT = 3   # a pipeline's exit code for a held send: the draft is saved and the run fails
 
-__version__ = "0.4.0"
-__all__ = ["send", "TopicMailError", "HeldSend", "LLMCheck", "ITEM_FAILURE_SHARE", "anthropic_client", "retry_waited", "footer", "how_url", "posts", "checks", "HELD_EXIT"]
+
+def quiet_exit(problems: list[str], label: str = "") -> int:
+    """The exit code for a week with nothing to send. A quiet week looks exactly like a source that failed or
+    went stale (an empty fetch, a mirror that stopped updating), so it only counts as quiet when the pipeline's
+    own freshness and coverage checks ran first and found nothing wrong: returns 0. With any problem it prints
+    them and returns HELD_EXIT, in every mode, so the run fails and the failure issue opens.
+    The standard for every topic (2026-12-05): never return 0 from a quiet week before those checks."""
+    import sys
+    tag = f"{label}: " if label else ""
+    if problems:
+        print(f"HELD: {tag}the week looks quiet, but the data may not be complete: " + "; ".join(problems),
+              file=sys.stderr)
+        return HELD_EXIT
+    print(f"{tag}quiet week: nothing to send (data checks passed)", file=sys.stderr)
+    return 0
+
+
+__version__ = "0.7.0"
+__all__ = ["send", "TopicMailError", "HeldSend", "LLMCheck", "ITEM_FAILURE_SHARE", "anthropic_client", "retry_waited", "footer", "how_url", "posts", "checks", "HELD_EXIT", "quiet_exit"]

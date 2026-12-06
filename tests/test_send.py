@@ -244,3 +244,20 @@ def test_an_example_edition_is_never_sent(bd):
     assert bd.writes() == []
     r = tm.send("RFP Watch", "[Example] s", "b", edition="2026-11-30-example", mode="draft")
     assert r["action"] == "created draft"
+
+
+@pytest.mark.parametrize("status", ["errored", "some_status_buttondown_adds_later"])
+def test_an_errored_or_unknown_email_stops_the_run_and_sends_nothing(bd, status):
+    tm.send("RFP Watch", "s", "b", edition="2026-11-30", mode="draft")
+    next(iter(bd.emails.values()))["status"] = status
+    n = len(bd.writes())
+    with pytest.raises(tm.TopicMailError, match=status):
+        tm.send("RFP Watch", "s", "b", edition="2026-11-30", mode="send")
+    assert len(bd.writes()) == n
+
+
+def test_a_rerun_after_sending_returns_what_was_sent(bd):
+    tm.send("RFP Watch", "first subject", "first body", edition="2026-11-30", mode="send")
+    next(iter(bd.emails.values()))["publish_date"] = "2026-11-30T14:00:05Z"
+    r = tm.send("RFP Watch", "rebuilt subject", "rebuilt body", edition="2026-11-30", mode="send")
+    assert (r["subject"], r["body"], r["publish_date"]) == ("first subject", "first body", "2026-11-30T14:00:05Z")

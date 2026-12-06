@@ -110,3 +110,17 @@ def test_an_example_post_is_replaced_by_the_real_send_or_a_newer_example(tmp_pat
     posts.write_post(tmp_path, "T", "s", "2026-11-16", "Real", "Sent body\n")
     meta, body = posts.read_post(p)
     assert body == "Sent body\n" and "example" not in meta
+
+
+def test_sent_copy_uses_buttondowns_copy_on_a_rerun():
+    from topic_mail.posts import sent_copy
+    skipped = {"action": "skipped: already sent or scheduled", "subject": "sent s", "body": "sent b",
+               "publish_date": "2026-11-30T09:00:05-05:00"}
+    assert sent_copy(skipped, "new s", "new b") == ("sent s", "sent b", "2026-11-30T14:00:05Z")
+    s, b, when = sent_copy({"action": "created draft, then about_to_send"}, "new s", "new b")
+    assert (s, b) == ("new s", "new b") and when.endswith("Z")
+
+
+def test_sent_statuses_are_sends_one_list():
+    from topic_mail import core, posts
+    assert posts.SENT is core.DONE and "imported" in core.DONE and "errored" not in core.DONE

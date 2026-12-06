@@ -1,0 +1,36 @@
+# Daily backstop for the newsletter-cron Worker (cron-trigger/missed.mjs): opens an issue here when any job the
+# Worker should have started in the last 50 hours has no run. This is the only alert for a Worker that stopped
+# (expired GITHUB_TOKEN, failed deploy): the Worker's own errors show only in the Cloudflare dashboard. GitHub's
+# schedule can run late or skip a day, which the 50-hour window allows for.
+name: Missed newsletter runs
+on:
+  schedule:
+    - cron: "40 23 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Did every Worker job get its run?
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node cron-trigger/missed.mjs
+  notify:
+    needs: check
+    if: always()
+    uses: ./.github/workflows/notify.yml
+    permissions:
+      issues: write
+    with:
+      result: ${{ needs.check.result }}
+      title: A newsletter job the Worker should have started has no run
+      scheduled: true
+      body_suffix: " (the MISSED lines in the log say which; check the Worker: npx wrangler tail newsletter-cron)"

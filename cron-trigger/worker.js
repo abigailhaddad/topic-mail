@@ -175,7 +175,7 @@ async function dispatch(env, job, why) {
 }
 
 // Has a run of the job's workflow been created at or after `dueMs`?
-async function startedSince(env, job, dueMs) {
+export async function startedSince(env, job, dueMs) {
   const since = new Date(dueMs).toISOString().replace(/\.\d{3}Z$/, "Z");
   const r = await gh(env, `${job.repo}/actions/workflows/${job.workflow}/runs?created=%3E%3D${since}&per_page=1`);
   if (r.status !== 200) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);

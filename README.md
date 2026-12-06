@@ -68,14 +68,29 @@ Each Federal Data Stories pipeline repo used to carry its own copy of these. Pin
 
 The rule (2026-12-06): a send never goes out when the run's model calls didn't all work. Any call that still fails
 after its own retries holds the send, whatever it was for (picks, summaries, an opening, a subject line), and so do
-a missing `ANTHROPIC_API_KEY` and upstream extraction failures for items in the email's window. So does a spend or cost cap that leaves items unread (2026-12-05): record each with
+a missing `ANTHROPIC_API_KEY`. So does a spend or cost cap that leaves items unread (2026-12-05): record each with
 `llm.capped(what, why)`; a pipeline that keeps hitting its cap needs a higher cap, not a thinner email. A sentence the
 pipeline's own checks reject is not a failure.
+
+Revised 2026-12-05: hold when our side breaks (no key, an API call failing after retries, e.g. a key out of credit; a
+cap), when a whole source can't be read (`llm.source_down(what, why)`), or when more than half of the run's items
+fail one by one. One item that breaks on the government or mirror side (`llm.item_failed(what, why)`) or one document
+the model refuses (`llm.refused(what)`) doesn't hold: it goes out as a plain line and `llm.notes` lists it. Count the
+run's items with `llm.items(n)` (`ITEM_FAILURE_SHARE` = 0.5; item failures with no count hold).
 
 Make one `LLMCheck()` per run, record each failure (`llm.failed(what, exc)`, or wrap a call with
 `llm.call(what, fn, ..., fallback=...)`), and pass it to `send(..., llm=llm)`. With mode `send` and any
 `llm.problems`, send() saves the draft and raises `HeldSend`; catch it and return `HELD_EXIT`. A week that looks
 quiet must check `llm.problems` before skipping the send, since failed calls can make a busy week look empty.
+
+### Model call retries: `topic_mail.anthropic_client`
+
+`anthropic_client(**kwargs)` is an `anthropic.Anthropic` that retries what the SDK retries (429, 5xx incl. 529
+overloaded, 408/409, connection errors) on a longer schedule: 2, 10, 30, 60, 120 seconds (about 3.7 minutes per
+call), or longer when the API's `retry-after` asks (capped at 300 s). A credit balance that's too low and other
+client errors fail at once. Every client in a process shares 600 s of waiting (`TOPIC_MAIL_RETRY_BUDGET_S`): in a
+real outage the run fails fast after that and holds, instead of waiting on every call. `retry_waited()` says how
+much the run used. Needs `anthropic` (the `topic-mail[anthropic]` extra, or the pipeline's own dependency).
 
 ### Posts: `topic_mail.posts`
 

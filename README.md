@@ -83,6 +83,15 @@ Make one `LLMCheck()` per run, record each failure (`llm.failed(what, exc)`, or 
 `llm.problems`, send() saves the draft and raises `HeldSend`; catch it and return `HELD_EXIT`. A week that looks
 quiet must check `llm.problems` before skipping the send, since failed calls can make a busy week look empty.
 
+### Model call retries: `topic_mail.anthropic_client`
+
+`anthropic_client(**kwargs)` is an `anthropic.Anthropic` that retries what the SDK retries (429, 5xx incl. 529
+overloaded, 408/409, connection errors) on a longer schedule: 2, 10, 30, 60, 120 seconds (about 3.7 minutes per
+call), or longer when the API's `retry-after` asks (capped at 300 s). A credit balance that's too low and other
+client errors fail at once. Every client in a process shares 600 s of waiting (`TOPIC_MAIL_RETRY_BUDGET_S`): in a
+real outage the run fails fast after that and holds, instead of waiting on every call. `retry_waited()` says how
+much the run used. Needs `anthropic` (the `topic-mail[anthropic]` extra, or the pipeline's own dependency).
+
 ### Posts: `topic_mail.posts`
 
 `posts/<slug>/<week>.md`, the files the hub (abigailhaddad/data-stories) reads.

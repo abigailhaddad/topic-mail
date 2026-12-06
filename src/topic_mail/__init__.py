@@ -20,9 +20,10 @@ See send() for the modes and what is checked before anything goes out; posts, fo
 from . import checks, posts
 from .core import HeldSend, TopicMailError, send
 from .llm import ITEM_FAILURE_SHARE, LLMCheck
+from .retry import anthropic_client, retry_waited
 from .footer import footer, how_url
 
 HELD_EXIT = 3   # a pipeline's exit code for a held send: the draft is saved and the run fails
 
 __version__ = "0.4.0"
-__all__ = ["send", "TopicMailError", "HeldSend", "LLMCheck", "ITEM_FAILURE_SHARE", "footer", "how_url", "posts", "checks", "HELD_EXIT"]
+__all__ = ["send", "TopicMailError", "HeldSend", "LLMCheck", "ITEM_FAILURE_SHARE", "anthropic_client", "retry_waited", "footer", "how_url", "posts", "checks", "HELD_EXIT"]

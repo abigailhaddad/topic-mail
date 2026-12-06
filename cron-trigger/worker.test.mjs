@@ -169,3 +169,23 @@ test("boards-weekly starts after the week's end (Friday 14:00 UTC) in winter and
   assert.deepEqual(await fires("2026-12-11T00:00:00Z", "2026-12-12T00:00:00Z"), ["2026-12-11T15:30:00.000Z"]);   // EST
   assert.deepEqual(await fires("2027-06-11T00:00:00Z", "2027-06-12T00:00:00Z"), ["2027-06-11T14:30:00.000Z"]);   // EDT
 });
+
+test("missed.mjs lists due times with no run, and none when every job ran", async () => {
+  const { missed } = await import("./missed.mjs");
+  const now = at("2026-12-09T23:40:00Z");   // a Wednesday evening
+  fakeGitHub(() => 1);
+  const ok = await missed(env, now);
+  assert.ok(ok.checked > 0);
+  assert.deepEqual(ok.misses, []);
+  fakeGitHub((url) => (url.includes("tracker-weekly") ? 0 : 1));
+  const r = await missed(env, now);
+  assert.ok(r.misses.length >= 1 && r.misses.every((m) => m.includes("tracker-weekly")), r.misses.join("\n"));
+  assert.ok(r.misses.some((m) => m.startsWith("tracker-weekly ")));
+});
+
+test("missed.mjs reports a GitHub error as a problem, not as fine", async () => {
+  const { missed } = await import("./missed.mjs");
+  globalThis.fetch = async () => new Response("bad credentials", { status: 401 });
+  const r = await missed(env, at("2026-12-09T23:40:00Z"));
+  assert.ok(r.errors.length > 0 && r.errors[0].includes("401"));
+});

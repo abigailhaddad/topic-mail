@@ -74,7 +74,7 @@ test("the Eastern table, one week (December, EST)", async () => {
     "congress-weekly 2026-12-09T12:00", "tracker-weekly 2026-12-09T12:00", "oira-refresh 2026-12-09T13:00",
     "cba-email 2026-12-09T14:00", "congress-retry 2026-12-09T14:30", "tracker-retry 2026-12-09T14:30",
     "dod-weekly 2026-12-10T14:00", "oira-email 2026-12-10T14:00", "regs-weekly 2026-12-10T14:00",
-    "regs-retry 2026-12-11T14:00", "boards-weekly 2026-12-11T14:00", "boards-retry 2026-12-11T16:30",
+    "regs-retry 2026-12-11T14:00", "boards-weekly 2026-12-11T15:30", "boards-retry 2026-12-11T18:00",
   ]);
   assert.equal(seen.filter((s) => s.startsWith("hub-deploy ")).length, 7);
   assert.ok(seen.includes("usaspending-refresh 2026-12-07T09:23") && seen.includes("dod-scrape 2026-12-07T21:00"));
@@ -156,4 +156,16 @@ test("Wednesday: congress and tracker at 7:00 am Eastern, both retries at 9:30 (
   const body = (repo) => calls.filter((c) => c.url.includes(`/${repo}/`)).at(-1).body;
   assert.deepEqual(body("tracker-weekly"), { ref: "main", inputs: { scheduled: "true", retry: "true" } });
   assert.deepEqual(body("congress-ai-weekly"), { ref: "main", inputs: { scheduled: "true" } });
+});
+
+
+test("boards-weekly starts after the week's end (Friday 14:00 UTC) in winter and in summer", async () => {
+  fakeGitHub();
+  const fires = async (from, to) => {
+    const out = [];
+    for (let t = at(from); t < at(to); t += 60_000) if ((await runDue(env, t)).due.includes("boards-weekly")) out.push(new Date(t).toISOString());
+    return out;
+  };
+  assert.deepEqual(await fires("2026-12-11T00:00:00Z", "2026-12-12T00:00:00Z"), ["2026-12-11T15:30:00.000Z"]);   // EST
+  assert.deepEqual(await fires("2027-06-11T00:00:00Z", "2027-06-12T00:00:00Z"), ["2027-06-11T14:30:00.000Z"]);   // EDT
 });

@@ -1,6 +1,6 @@
 [project]
 name = "topic-mail"
-version = "0.4.0"
+version = "0.5.0"
 description = "Send one topic of a Buttondown newsletter: tag-filtered, never twice, draft first; plus the posts, footer, checks and workflow pieces the pipelines share."
 requires-python = ">=3.10"
 dependencies = ["requests>=2.31", "pyyaml>=6"]

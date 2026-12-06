@@ -52,3 +52,25 @@ def test_draft_and_dry_run_are_not_held(bd, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     assert tm.send("RFP Watch", "S", BODY, "2026-11-30", mode="draft", llm=LLMCheck())["action"] == "created draft"
     assert tm.send("RFP Watch", "S", BODY, "2026-12-07", mode="dry-run", llm=LLMCheck())["action"].startswith("dry-run")
+
+
+def test_capped_items_are_a_problem(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    c = LLMCheck()
+    c.ok(5)
+    assert c.problems == []
+    for i in range(7):
+        c.capped(f"verify n{i}", "daily cap $3")
+    assert len(c.problems) == 1 and c.problems[0].startswith("7 item(s) left unread by a spend cap")
+    assert "and 2 more" in c.problems[0]
+    assert c.summary()["capped"] == 7 and c.summary()["failed"] == 0
+
+
+def test_send_with_capped_items_is_held(bd, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    c = LLMCheck()
+    c.capped("verify n1")
+    with pytest.raises(HeldSend) as e:
+        tm.send("RFP Watch", "S", BODY, "2026-11-30", mode="send", llm=c)
+    assert "spend cap" in e.value.problems[0]
+    assert [e["status"] for e in bd.emails.values()] == ["draft"]

@@ -24,6 +24,7 @@ The API key is never printed.
 from __future__ import annotations
 
 import os
+import sys
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -36,6 +37,15 @@ API_VERSION = "2026-04-01"
 MODES = ("dry-run", "draft", "send")
 DONE = {"about_to_send", "scheduled", "in_flight", "sent", "partially_sent", "resending", "throttled", "paused"}
 LOOKBACK_DAYS = 45
+
+
+class HeldSend(RuntimeError):
+    """send() saved a draft instead of sending, because the run's model calls didn't all work (llm.LLMCheck).
+    .result is send()'s result for the draft; .problems says why. Catch it and return HELD_EXIT."""
+
+    def __init__(self, problems: list[str], result: dict):
+        super().__init__("NOT SENDING, draft saved instead: " + " | ".join(problems))
+        self.problems, self.result = problems, result
 
 
 class TopicMailError(RuntimeError):
@@ -153,7 +163,7 @@ def _check_stored(email: dict, tag_id: str, topic: str, edition: str) -> None:
 
 def send(topic: str, subject: str, body: str, edition: str, *, mode: str = "draft",
          publish_date: str | None = None, preview_to: list[str] | None = None,
-         api_key: str | None = None) -> dict:
+         api_key: str | None = None, llm=None) -> dict:
     """Make (and with mode="send", send) one topic's edition. Returns a dict with action,
     id, status, url.
 
@@ -162,6 +172,8 @@ def send(topic: str, subject: str, body: str, edition: str, *, mode: str = "draf
     mode: "dry-run" (reads only), "draft" (saves a checked draft), "send".
     publish_date: ISO datetime; with mode="send" the email is scheduled for then.
     preview_to: addresses that get a test copy of the draft (Buttondown's send-draft).
+    llm: the run's llm.LLMCheck. With mode="send" and any llm.problems, the draft is saved and HeldSend is raised
+    instead of sending. Pass it whenever the pipeline calls a model.
     """
     if mode not in MODES:
         raise TopicMailError(f"mode must be one of {MODES}, not {mode!r}")
@@ -175,6 +187,11 @@ def send(topic: str, subject: str, body: str, edition: str, *, mode: str = "draf
     if problems:
         raise TopicMailError("body has a list Buttondown would fold into the paragraph above it (add a blank line "
                              "before the list):\n" + "\n".join(problems))
+    held = list(llm.problems) if (llm is not None and mode == "send") else []
+    if held:
+        print("NOT SENDING: " + " | ".join(held), file=sys.stderr)
+        result = send(topic, subject, body, edition, mode="draft", publish_date=publish_date, api_key=api_key)
+        raise HeldSend(held, result)
     key = _key(api_key)
     tag_id = topic_tag_id(topic, key)
     existing = find_edition(topic, edition, key)

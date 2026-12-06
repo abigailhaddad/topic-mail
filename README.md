@@ -64,6 +64,18 @@ like this one instead.
 Each Federal Data Stories pipeline repo used to carry its own copy of these. Pin topic-mail by commit, in both
 `pyproject.toml` and the workflow `uses:` lines.
 
+### Model calls: `topic_mail.LLMCheck`
+
+The rule (2026-12-06): a send never goes out when the run's model calls didn't all work. Any call that still fails
+after its own retries holds the send, whatever it was for (picks, summaries, an opening, a subject line), and so do
+a missing `ANTHROPIC_API_KEY` and upstream extraction failures for items in the email's window. A sentence the
+pipeline's own checks reject is not a failure.
+
+Make one `LLMCheck()` per run, record each failure (`llm.failed(what, exc)`, or wrap a call with
+`llm.call(what, fn, ..., fallback=...)`), and pass it to `send(..., llm=llm)`. With mode `send` and any
+`llm.problems`, send() saves the draft and raises `HeldSend`; catch it and return `HELD_EXIT`. A week that looks
+quiet must check `llm.problems` before skipping the send, since failed calls can make a busy week look empty.
+
 ### Posts: `topic_mail.posts`
 
 `posts/<slug>/<week>.md`, the files the hub (abigailhaddad/data-stories) reads.

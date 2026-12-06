@@ -52,8 +52,8 @@ The table is `JOBS` in `worker.js`:
 | oira-email | oira-meetings / oira_digest.yml | Thu 9:00 am | scheduled | yes |
 | regs-weekly | reg-comments-weekly / weekly.yml | Thu 9:00 am | scheduled | yes |
 | regs-retry | reg-comments-weekly / weekly.yml | Fri 9:00 am | scheduled | yes |
-| boards-weekly | boards-weekly / weekly.yml | Fri 9:00 am | scheduled | yes |
-| boards-retry | boards-weekly / weekly.yml | Fri 11:30 am | scheduled | yes |
+| boards-weekly | boards-weekly / weekly.yml | Fri 10:30 am | scheduled | yes |
+| boards-retry | boards-weekly / weekly.yml | Fri 1:00 pm | scheduled | yes |
 | usaspending-refresh | usaspending / refresh.yml | daily 4:23 am | none | yes |
 | ota-daily | ota-watch / weekly.yml | daily 7:00 am | scheduled | yes |
 | ota-retry | ota-watch / weekly.yml | Mon 9:30 am | scheduled | yes |

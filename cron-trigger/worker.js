@@ -58,8 +58,8 @@ export const JOBS = [
   { id: "regs-weekly", repo: "reg-comments-weekly", workflow: "weekly.yml", et: "0 9 * * 4", inputs: S, enabled: true },
   // Fridays
   { id: "regs-retry", repo: "reg-comments-weekly", workflow: "weekly.yml", et: "0 9 * * 5", inputs: S, enabled: true },
-  { id: "boards-weekly", repo: "boards-weekly", workflow: "weekly.yml", et: "0 9 * * 5", inputs: S, enabled: true },
-  { id: "boards-retry", repo: "boards-weekly", workflow: "weekly.yml", et: "30 11 * * 5", inputs: S, enabled: true },   // guard merged 2026-12-06
+  { id: "boards-weekly", repo: "boards-weekly", workflow: "weekly.yml", et: "30 10 * * 5", inputs: S, enabled: true },   // after Fri 14:00 UTC (the week's end) in EDT too: 9:00 was 13:00 UTC in summer
+  { id: "boards-retry", repo: "boards-weekly", workflow: "weekly.yml", et: "0 13 * * 5", inputs: S, enabled: true },   // guard merged 2026-12-06
   // Daily
   { id: "usaspending-refresh", repo: "usaspending", workflow: "refresh.yml", et: "23 4 * * *", inputs: {}, enabled: true },
   { id: "fr-mirror", repo: "federal-register", workflow: "mirror-daily.yml", et: "0 8 * * *", inputs: {}, enabled: true },

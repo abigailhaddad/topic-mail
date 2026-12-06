@@ -93,11 +93,9 @@ test("disabled jobs are never dispatched or watched", async () => {
   assert.ok(!calls.some((c) => /usajobs-weekly/.test(c.url)));
 });
 
-test("every job is on except retries waiting for their repo's rerun guard", () => {
-  // all GitHub schedules were removed 2026-12-01; a disabled job would simply never run. A *-retry stays off until the
-  // repo's rerun guard is merged (the Worker dispatches main).
-  assert.deepEqual(JOBS.filter((j) => !j.enabled).map((j) => j.id).sort(),
-    ["boards-retry", "congress-retry", "eeoc-retry", "fr-retry", "ota-retry", "rfp-retry", "usajobs-retry"]);
+test("every job is on", () => {
+  // all GitHub schedules were removed 2026-12-01; a disabled job would simply never run
+  assert.deepEqual(JOBS.filter((j) => !j.enabled).map((j) => j.id), []);
 });
 
 test("each newsletter is tried at most twice: one retry per main run, same workflow and inputs", () => {
@@ -151,9 +149,11 @@ test("a failed dispatch fails the invocation after trying the others", async () 
   await assert.rejects(worker.scheduled({ scheduledTime: at("2026-12-07T14:00:00Z") }, env, {}), /failed: fr-weekly/);
 });
 
-test("Wednesday: congress and tracker at 7:00 am Eastern, the tracker retry at 9:30 with retry", async () => {
+test("Wednesday: congress and tracker at 7:00 am Eastern, both retries at 9:30 (tracker's with retry)", async () => {
   const calls = fakeGitHub();
   assert.deepEqual((await runDue(env, at("2026-12-02T12:00:00Z"))).due, ["congress-weekly", "tracker-weekly", "ota-daily"]);
-  assert.deepEqual((await runDue(env, at("2026-12-02T14:30:00Z"))).due, ["tracker-retry"]);
-  assert.deepEqual(calls.at(-1).body, { ref: "main", inputs: { scheduled: "true", retry: "true" } });
+  assert.deepEqual((await runDue(env, at("2026-12-02T14:30:00Z"))).due, ["congress-retry", "tracker-retry"]);
+  const body = (repo) => calls.filter((c) => c.url.includes(`/${repo}/`)).at(-1).body;
+  assert.deepEqual(body("tracker-weekly"), { ref: "main", inputs: { scheduled: "true", retry: "true" } });
+  assert.deepEqual(body("congress-ai-weekly"), { ref: "main", inputs: { scheduled: "true" } });
 });

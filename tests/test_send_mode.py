@@ -144,8 +144,12 @@ def test_notify_workflow_skips_only_test_dispatches():
     wf = yaml.safe_load((ROOT / ".github" / "workflows" / "notify.yml").read_text())
     assert list(wf[True]) == ["workflow_call"]
     cond = " ".join(wf["jobs"]["notify"]["if"].split())
-    assert cond == ("(inputs.result == 'failure' || inputs.result == 'cancelled') && (inputs.scheduled || "
+    assert cond == ("(inputs.result == 'failure' || inputs.result == 'cancelled' || inputs.result == 'success') && (inputs.scheduled || "
                     "!(github.event_name == 'workflow_dispatch' && (inputs.example || inputs.mode == 'dry-run' || inputs.test)))")
+    steps = wf["jobs"]["notify"]["steps"]
+    # failure/cancelled opens or comments; success only closes the open issue with exactly this title
+    assert [s["if"] for s in steps] == ["${{ inputs.result != 'success' }}", "${{ inputs.result == 'success' }}"]
+    assert "gh issue close" in steps[1]["run"] and "select(.title==env.TITLE)" in steps[1]["run"]
     assert wf[True]["workflow_call"]["inputs"]["scheduled"] == {
         "description": wf[True]["workflow_call"]["inputs"]["scheduled"]["description"], "type": "boolean", "default": False}
     assert wf["jobs"]["notify"]["permissions"] == {"issues": "write"}

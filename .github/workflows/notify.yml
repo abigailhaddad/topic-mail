@@ -1,5 +1,6 @@
 # Reusable: opens an issue when a pipeline run fails or is cancelled (a held send included), or comments on the open
-# issue with the same title. A separate job in the caller, so it also runs when the main job times out ("cancelled",
+# issue with the same title. When a later run succeeds it comments on that open issue and closes it, so an issue that is
+# still open means the pipeline is still failing. A separate job in the caller, so it also runs when the main job times out ("cancelled",
 # which a failure() step inside the job never sees). A test dispatch (example, dry-run, or the caller's own `test`
 # flag) opens nothing, unless it is acting as the scheduled run (`scheduled`: the newsletter-cron Worker's dispatch).
 # Every other event notifies: scheduled runs, workflow_run, and real draft/send dispatches.
@@ -57,13 +58,14 @@ on:
 jobs:
   notify:
     if: >-
-      (inputs.result == 'failure' || inputs.result == 'cancelled')
+      (inputs.result == 'failure' || inputs.result == 'cancelled' || inputs.result == 'success')
       && (inputs.scheduled || !(github.event_name == 'workflow_dispatch' && (inputs.example || inputs.mode == 'dry-run' || inputs.test)))
     runs-on: ubuntu-latest
     permissions:
       issues: write
     steps:
       - name: Open or comment on issue on failure
+        if: ${{ inputs.result != 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: ${{ inputs.title }}
@@ -74,3 +76,15 @@ jobs:
           body="Run $RESULT$EVENT: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID$SUFFIX"
           num=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number -q '.[0].number')
           if [ -n "$num" ]; then gh issue comment "$num" -R "$GITHUB_REPOSITORY" --body "$body"; else gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"; fi
+
+      # A run that succeeded closes the open issue with this title. Checked 2026-12-12: mspb-decisions #7, nlrb-decisions
+      # #8 and #10 and dol-arb-decisions #3 were still open after later runs (or a re-run of the same run) had succeeded.
+      - name: Close the open issue on success
+        if: ${{ inputs.result == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          for num in $(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number,title -q ".[]|select(.title==env.TITLE)|.number"); do
+            gh issue close "$num" -R "$GITHUB_REPOSITORY" --comment "Run succeeded: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          done
